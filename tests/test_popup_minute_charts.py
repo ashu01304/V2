@@ -126,6 +126,7 @@ class PopupMinuteChartTests(unittest.TestCase):
             self.assertEqual(zero.layout.legend.orientation, "h")
             self.assertIsNone(zero.layout.xaxis.title.text)
             self.assertIsNone(zero.layout.yaxis.title.text)
+            self.assertIsNone(level.layout.yaxis.title.text)
             self.assertTrue(zero.data[0].connectgaps)
             candles.assert_not_called()
             minutes.assert_not_called()

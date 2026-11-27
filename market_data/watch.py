@@ -47,7 +47,9 @@ def acquire_lock():
 def main():
     parser = argparse.ArgumentParser(description="Create or refresh the market database.")
     parser.add_argument("--once", action="store_true", help="Compatibility option: every run updates once and exits.")
-    parser.parse_args()
+    parser.add_argument("--rebuild", action="store_true",
+                        help="Download all source history into a fresh database; back up the old database before publishing.")
+    args = parser.parse_args()
     configure_logging()
     faulthandler.enable()
     logging.info("Market-data updater started | database: %s", DATABASE_PATH)
@@ -64,7 +66,9 @@ def main():
         return 1
 
     try:
-        result = update(include_settlements=True)
+        if args.rebuild:
+            logging.info("Full rebuild requested: old minute and SEAC rows will not be carried into the new database.")
+        result = update(include_settlements=True, rebuild=args.rebuild)
         logging.info(
             "Update completed successfully | new spread points: %s | "
             "new settlement points: %s | database: %s",

@@ -1,4 +1,4 @@
-"""Experimental SEAC dashboard: 90 calendar days either side of today."""
+"""Experimental SEAC dashboard: configurable weekdays either side of today."""
 
 import argparse
 
@@ -6,7 +6,7 @@ from dash import Dash
 
 from dashboard_components.seac_experiment import builder_layout, register_seac_callbacks
 
-app = Dash(__name__, assets_folder="seac_experiment_assets", title="SEAC experiment | Today ±90 days")
+app = Dash(__name__, assets_folder="seac_experiment_assets", title="SEAC experiment | Today ± weekdays")
 app.layout = builder_layout
 register_seac_callbacks(app)
 

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Alert storage</title>
+<script>
+// Save to the alert server from 8057 without opening a new tab.
+const chart = new URL(location.origin);
+chart.port = '8057';
+window.addEventListener('message', async function (event) {
+    const message = event.data;
+    if (event.source !== parent || event.origin !== chart.origin ||
+        !message || message.type !== 'price-alert-add') return;
+    const reply = {type: 'price-alert-result', requestId: message.requestId};
+    try {
+        const response = await fetch('/alert-bridge/upsert', {
+            method:'POST', headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({alert:message.alert})
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || 'Unable to save alert.');
+        reply.updated = result.updated;
+        try {
+            localStorage.setItem('alerts-saved', JSON.stringify(result.alerts));
+            localStorage.setItem('alerts-saved-timestamp', JSON.stringify(Date.now()));
+        } catch (_) { /* The durable server save succeeded even if browser storage is blocked. */ }
+        reply.ok = true;
+    } catch (error) {
+        reply.ok = false;
+        reply.error = error.message || 'Unable to save this alert in the browser.';
+    }
+    event.source.postMessage(reply, event.origin);
+});
+</script></html>

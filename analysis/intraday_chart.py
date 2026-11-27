@@ -5,6 +5,7 @@ from math import isfinite
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
+from analysis.hover import compact_hover
 
 
 def price_precision(product):
@@ -47,21 +48,22 @@ def make_intraday_figure(candles, product, expression, timeframe=15,
         low=candles["low"], close=candles["close"], name="Minute-derived prices",
         increasing_line_color="#22c55e", decreasing_line_color="#ef4444",
         hovertemplate=(
-            f"%{{x|%Y-%m-%d %H:%M}} UTC<br>Open: %{{open:.{decimals}f}}"
-            f"<br>High: %{{high:.{decimals}f}}<br>Low: %{{low:.{decimals}f}}"
-            f"<br>Close: %{{close:.{decimals}f}}<extra></extra>"
+            f"%{{x|%d %b %H:%M}} UTC<br>O %{{open:.{decimals}f}} · C %{{close:.{decimals}f}}"
+            f"<br>L %{{low:.{decimals}f}} · H %{{high:.{decimals}f}}<extra></extra>"
         ),
     ))
     figure.add_trace(make_intraday_live_trace(product, live_quote))
     figure.update_layout(
         title=title or f"{product} {expression} | {timeframe}-minute prices",
-        template="plotly_dark", height=650, hovermode="x unified", dragmode="zoom",
+        template="plotly_dark", height=650, hovermode="closest", dragmode="zoom",
         paper_bgcolor="#111827", plot_bgcolor="#111827",
         font={"color": "#f8fafc"}, margin={"l": 65, "r": 35, "t": 60, "b": 55},
         uirevision=f"{product}:{expression}:{timeframe}",
-        xaxis={"title": "Time (UTC)", "rangeslider": {"visible": False},
+        xaxis={"rangeslider": {"visible": False},
+               "showticklabels": True, "automargin": True,
                "rangebreaks": [{"bounds": ["sat", "mon"]}]},
-        yaxis={"tickformat": f".{decimals}f", "title": "Price"},
+        yaxis={"tickformat": f".{decimals}f",
+               "showticklabels": True, "automargin": True},
         legend={"orientation": "h", "y": 1.03, "x": 1, "xanchor": "right"},
     )
-    return figure
+    return compact_hover(figure)

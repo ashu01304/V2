@@ -171,6 +171,12 @@ h3 { margin: 0 0 8px; font-size: 16px; }
     position: relative;
 }
 
+/* Keep all values readable while visible bookmarks receive the emphasis. */
+#product-tables[data-bookmark-focus] [id^="product-table-"] td[data-dash-row][data-dash-column]:not([data-bookmarked]) .market-cell {
+    opacity: 0.4;
+    filter: saturate(0.35);
+}
+
 .dash-table-container td[data-bookmarked]::after {
     content: "";
     position: absolute;
@@ -273,3 +279,19 @@ h3 { margin: 0 0 8px; font-size: 16px; }
     background: #15120e;
     border-radius: 50%;
 }
+
+.bookmark-scores {
+    position: absolute;
+    bottom: 2px;
+    left: 10px;
+    right: 6px;
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    font-size: 10px;
+    line-height: 14px;
+    font-weight: 700;
+    color: #fff8ef;
+}
+.dash-table-container td[data-bookmarked] .market-cell { transform: translateY(-7px); }
+.bookmark-scores .low-band-distance { color: #8b1020; }

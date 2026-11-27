@@ -81,7 +81,9 @@ def available_constructions(request,target,entries,extra_recipes=(),limit=64):
         recipe=[dict(tt_id=tt,weight=q) for tt,q in key]
         bid=price_recipe(target,entries,'bid',recipe)
         ask=price_recipe(target,entries,'ask',recipe)
-        if not bid and not ask:
+        # An alternative is a paired book for one complete construction.
+        # Do not publish a partial construction alongside complete alternatives.
+        if bid is None or ask is None:
             return
         result.append(dict(construction=label,components=recipe,
             bid=bid['value'] if bid else None,ask=ask['value'] if ask else None,

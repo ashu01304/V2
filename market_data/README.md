@@ -5,9 +5,8 @@
 | Location | Purpose |
 | --- | --- |
 | `main.py`, `dashboard.py`, `dashboard_components/` | Main dashboard and chart components |
-| `idea_dashboard.py` | Bid/ask curves and historical changes, port 8055 |
-| `idea_dashboard_2.py`, `idea_dashboard_2_assets/` | SEAC seasonality, port 8056 |
 | `seac_experiment.py`, `seac_experiment_assets/` | Experimental rolling statistics, port 8057 |
+| `alerts_dashboard.py`, `alerts_dashboard_assets/` | Simple visual live-price alerts, port 8061 |
 | `market_data/` | Production data access, resolvers, live manager and historical imports |
 | `API/` | QH REST API client, authentication, cache and endpoint wrappers |
 | `diagnostics/` | Optional API chart comparison and standalone direct-feed tester |
@@ -22,13 +21,84 @@ They are not maintained runnable entry points. The previous detailed README is
 saved as `archive/legacy_live/previous_market_data_README.md`. Do not run archived
 live servers alongside the production manager.
 
+## Python environment and OneDrive backup
+
+The project stays in OneDrive, while the Python environment is stored outside
+OneDrive. Run commands below in PowerShell.
+
+| Item | Current path |
+| --- | --- |
+| Project root (code and data) | `C:\Users\aashutosh.gandhi\OneDrive - hertshtengroup.com\Desktop\Aashutosh\V2` |
+| Virtual environment | `C:\Users\aashutosh.gandhi\.venvs\V2` |
+| Python executable | `C:\Users\aashutosh.gandhi\.venvs\V2\Scripts\python.exe` |
+| Activation script | `C:\Users\aashutosh.gandhi\.venvs\V2\Scripts\Activate.ps1` |
+| Saved package versions | `requirements-recovery.txt` in the project root |
+| General dependency list | `requirments.txt` in the project root (existing spelling) |
+
+### Activate for daily use
+
+Open a terminal and run:
+
+```powershell
+Set-Location "C:\Users\aashutosh.gandhi\OneDrive - hertshtengroup.com\Desktop\Aashutosh\V2"
+& "$env:USERPROFILE\.venvs\V2\Scripts\Activate.ps1"
+python -c "import sys; print(sys.executable)"
+```
+
+The printed path should be the external Python executable listed above. Activate
+the environment in each new terminal. The prompt may show `(V2)`. To leave it,
+run `deactivate`. The old project-local `.venv` is no longer the environment to use.
+
+If PowerShell blocks activation, use the executable directly; activation is optional:
+
+```powershell
+& "$env:USERPROFILE\.venvs\V2\Scripts\python.exe" main.py
+```
+
+In VS Code, press **Ctrl+Shift+P**, choose **Python: Select Interpreter**, then
+**Enter interpreter path**, and select the external executable above. Close old
+terminals and open new ones; verify the interpreter with the command above.
+
+### Recreate the environment when needed
+
+For a new or replacement environment, run these from the project root. Use a new
+environment directory rather than copying an existing environment or installing
+over a damaged one. The Python 3.14 command below uses this machine's base install.
+
+```powershell
+& "C:\Program Files\Python314\python.exe" -m venv "$env:USERPROFILE\.venvs\V2"
+& "$env:USERPROFILE\.venvs\V2\Scripts\python.exe" -m pip install --upgrade pip
+& "$env:USERPROFILE\.venvs\V2\Scripts\python.exe" -m pip install -r .\requirements-recovery.txt
+& "$env:USERPROFILE\.venvs\V2\Scripts\python.exe" -c "import numpy, pandas, duckdb, pydantic; print('Imports OK')"
+& "$env:USERPROFILE\.venvs\V2\Scripts\python.exe" -m pip check
+```
+
+`requirements-recovery.txt` preserves the previous environment's package versions;
+it is a recovery snapshot, not a guarantee that every package is required. If a
+pinned version cannot be downloaded, inspect the pip error before proceeding.
+`requirments.txt` is the general dependency list without the same exact version pins.
+
+After intentional dependency changes, save a new snapshot from the working
+environment, with the project root as the current directory:
+
+```powershell
+& "$env:USERPROFILE\.venvs\V2\Scripts\python.exe" -m pip freeze | Out-File -Encoding utf8 requirements-recovery.txt
+```
+
+Keep OneDrive backup enabled for the project and its dependency lists. The external
+environment is recreated from those lists and does not need OneDrive backup. Keep
+the old `.venv` until both programs work with the new environment; then it can be
+removed. Do not move or copy it into the new environment.
+
 ## Run the current system
 
 Run commands from the project root, using a separate terminal for each process.
+Activate the external environment in each terminal as described above. All `python`
+commands below assume that environment is active.
 Start exactly one shared manager:
 
 ```powershell
-.\.venv\Scripts\python.exe -B -m market_data.live_server
+python -B -m market_data.live_server
 ```
 
 Its quote API and subscription monitor are at **http://127.0.0.1:8071**.
@@ -38,34 +108,18 @@ The single-instance lock prevents duplicate managers using its registry.
 
 Then start whichever dashboards you need:
 
-| Dashboard | Command after `.\.venv\Scripts\python.exe -B` | Port |
+| Dashboard | Command after `python -B` | Port |
 | --- | --- | --- |
 | Main | `main.py` | 8050 |
-| Bid/ask curves | `idea_dashboard.py` | 8055 |
-| SEAC seasonality | `idea_dashboard_2.py` | 8056 |
 | SEAC experiment | `seac_experiment.py` | 8057 |
-| Minute candlesticks | `candle_dashboard.py` | 8060 |
+| Live price alerts | `alerts_dashboard.py` | 8061 |
 | Live structure watchlist | `-m market_data.live_dashboard` | 8070 |
 
-The standalone minute candlestick dashboard uses stored data and does not require
-the live manager. Run `.\.venv\Scripts\python.exe -B candle_dashboard.py` and open
-**http://127.0.0.1:8060**. Choose a symbol, structure, anchor contract, month spacing,
-date range and candle interval, then click **Plot candles**. Custom mode accepts
-month expressions such as `Z26-2*F27+G27` for the selected symbol, or complete
-expressions such as `CL Z26 1MF - CO Z26 1MF`. Minute data requires zero net
-exposure per product and stored observations for all legs. Dates and chart times
-are UTC; the selected end date is inclusive. Candles aggregate minute observations,
-using fetched prices. Existing live-recorded points use the next fetched price
-for the same instrument, retaining the stored live value if no next fetched price
-exists. Other dashboards retain their
-existing source selection. Candles are
-not trade-level OHLC, so one observation gives a flat candle. Missing data is not
-filled. Click **Plot candles** again to reload after a database publication.
-On 8060, each candle additionally retains only minute prices inside that candle's
-inclusive 10th–90th percentile range before calculating all four OHLC values.
-Open/close use the first/last retained observations; prices are removed, not clipped.
-Empty filtered candles are omitted. The minimum offered interval is five minutes.
-8057 uses the same percentile aggregation for its latest-year daily candles.
+8057's latest-year daily candles use stored minute observations. They retain
+only prices inside each day's inclusive 10th-90th percentile range before
+calculating OHLC. Open/close use the first/last retained observations; prices
+are removed, not clipped. Empty filtered days are omitted. These are minute
+observation candles rather than trade-level OHLC.
 
 Restart running dashboards after this cleanup. The old
 `python -m structure_lab.dashboard` command is replaced by
@@ -74,8 +128,8 @@ Restart running dashboards after this cleanup. The old
 Optional diagnostics:
 
 ```powershell
-.\.venv\Scripts\python.exe -B -m diagnostics.api_dashboard
-.\.venv\Scripts\python.exe -B -m diagnostics.standalone_live_quote_tester
+python -B -m diagnostics.api_dashboard
+python -B -m diagnostics.standalone_live_quote_tester
 ```
 
 The API chart tester uses **8058**, avoiding the SEAC experiment's 8057 port.
@@ -84,7 +138,191 @@ streamer connections when Subscribe is clicked. It is independent of the shared
 manager. Its saved catalogue remains in `data/`; nothing is fetched on startup.
 For QH login, endpoint probes and dependencies, see `API/README.md`.
 
+## Live price alerts (8061)
+
+Keep the shared live manager running, then start the alerts dashboard in a second
+terminal from the project root:
+
+```powershell
+& "$env:USERPROFILE\.venvs\V2\Scripts\python.exe" alerts_dashboard.py
+```
+
+Open **http://127.0.0.1:8061**. Choose a product, then click a month in the
+horizontal contract bar to open its small editor. Select the structure (Spread,
+Fly, Defly, or individual Leg) and quantity there. Hover over either control and
+scroll the mouse wheel to change it: up increases the quantity or advances the
+structure; down decreases it or goes back. Dropdown selection and typing a
+quantity also work. New structures use adjacent months; there is no spacing control.
+
+The backend worker polls live quotes, calculates every alert and triggers Windows
+audio independently of the browser. After saving, alerts remain active with the
+tab inactive or closed. Keep `alerts_dashboard.py` and `market_data.live_server`
+running, and keep this computer awake. Closing the Python process stops monitoring.
+The page only displays the worker's latest results and sends edits/preferences.
+The bar starts at the first unexpired month from the
+expiry calendar and offers 48 months; CL-CO uses common unexpired months.
+Product, target, condition and Add alert share one compact desktop row. Alerts
+use three compact columns on desktop, two on narrower screens and one on phones.
+Each alert keeps its contract codes and adds a plain-language label with month
+names, year and structure, such as **1 Apr 2027 defly** or
+**1 Mar 2027 fly − 1 May 2027 fly**. Saved builder constructions are preserved;
+older raw expressions are described using an exact equivalent structure.
+
+Adding the same product, net contract structure and condition updates its target
+instead of adding a duplicate. The existing mute setting is preserved. At/above
+and at/below remain separate alerts. This applies to saves from both 8061 and 8057,
+including equivalent structures written with different contract notation.
+
+Use **Search** to filter by product, contract code, month name or readable
+structure. Symbol searches are case-insensitive and match the product exactly:
+`CL`, `CO`, `CL-CO`, `G`, `NG`, `HO` and `RB`. For example, `cl march fly` filters
+CL March flies; `cl, ng` includes either product. Contract codes such as `G27`
+still search contract months rather than product G.
+Click **Sort closest to target** to arrange alerts by the absolute
+midpoint-to-target gap, including already-reached alerts. Quotes that have never
+been available sort last. This is the only sort control. The resulting order
+stays fixed through price/target changes and searches until you click the button
+again; new alerts append at the end. The order survives refreshes in the current
+tab. Filtering only changes the display: every alert keeps monitoring and can
+still sound.
+The expression is built automatically without typing contract codes. For example,
+click Z26 and choose Fly to build `Z26-2*F27+G27`.
+
+Multiple month selections combine into one alert. Click a populated month to edit
+its quantity/structure, click its month label to clear that selection, or use
+**Clear selection** to reset the bar. Negative counts reverse a selected structure.
+Click outside the popup, press Escape, or use its close button to dismiss it;
+changes are applied immediately and remain selected after closing the editor.
+Enter the target, choose **At / above** or **At / below**, and click **Add alert**.
+Every alert uses the live midpoint `(bid + ask) / 2`; there is no price-basis selector. Use CL-CO
+for CL minus CO. Individual legs must combine into a zero-net structure: outright
+alerts are not supported by the shared live manager. **Edit** restores selections
+into the bar, including alerts previously created by typing a contract expression.
+
+On 8057, select a structure and click **Add alert**. A small form opens on the
+same page: enter the target and condition, then click **Save alert**. The alert
+is saved directly without navigation, and an open 8061 dashboard updates
+automatically. Clicking an alert's product/contract link opens 8057 and automatically
+plots that structure. Keep both dashboard processes running on their default
+ports (8057 and 8061). The 8061 process must be running for a direct save; its page
+does not need to be open. Saves and links retain the browser's hostname so existing
+local alerts remain available. A failed save shows an error on 8057.
+
+The backend checks quotes every three seconds. An open dashboard refreshes its
+display every three seconds; browser throttling affects only the display.
+Each alert has a solid
+colour box showing the current midpoint and distance in ticks. One alert tick is
+**0.01 price units** for every product. Green means within one tick of the target;
+yellow means more than one and up to two ticks away; red means more than two
+ticks away. At the target or better, the green indicator blinks. Above/below
+conditions include equality. When the price is better than the target, the box
+shows how many ticks better it is, using the selected above/below condition.
+The blink stops as soon as the condition is no longer
+met. Browsers with reduced-motion enabled show a steady highlighted indicator.
+If a fresh complete quote is unavailable, the last valid midpoint continues in
+the normal live display, including colours, tick distances, blinking and alarm
+calculations. No stale label or timestamp is displayed. A fresh complete quote
+replaces it automatically. The last-price cache survives backend restarts.
+Before the first valid quote, the price remains empty and grey. Historical
+prices never substitute for a missing live quote.
+Sound defaults to **on** beside Your alerts. On Windows, the local Python server
+plays the bells through Windows audio, so no browser click or autoplay permission
+is required. The backend owns all sound decisions and playback; the page's Sound
+button changes the backend setting. Sound starts enabled for a new store and
+remembers deliberate global mute/unmute changes across page loads and restarts.
+Click **Sound off** to re-enable sound and hear a test bell. Native playback
+requires Windows audio on the computer running the Python server.
+A single bell plays when the price is **strictly less than 0.5 tick away**;
+three bells play only at a **better price than the target**, using the selected
+above/below condition. An exact target match stays in the one-sound range.
+Each sound plays once when entering its band and re-arms
+after moving out of that band. A jump directly into the closest band plays only
+three bells. Alerts without any available or retained price stay silent. Simultaneous alerts share the
+strongest sound. Click **Sound on**
+to mute the backend globally. Individual alert mute settings stay saved.
+Background tab throttling and closing the page do not delay backend checks or
+sounds. There are no email or OS toast notifications.
+
+Each alert also has its own **Mute / Unmute** button. Muting silences only that
+alert; live prices, colours and blinking continue. Individual mute settings are
+saved with the alerts on the backend and survive refreshes, restarts and edits.
+The main Sound switch must also be on to hear any unmuted alert. Unmuting does
+not replay its current band; it sounds on the next entry into a proximity band.
+
+Adjust the target directly on an alert, without reopening its contract editor.
+Hover over a target and scroll to change it by **0.01** per wheel event; keyboard
+Up/Down arrows do the same. This also works on the new-alert target field. There
+are no plus/minus stepper buttons on price fields. Adjust existing targets freely
+by scrolling, arrow keys or typing: these are drafts, preserved during live
+refreshes, without a popup on each tick. Click **Apply**, then confirm the final
+price. The alert keeps using its saved target until you confirm. Cancelling
+restores the saved target. Target changes saved through **Edit** also require
+confirmation when clicking **Save changes**.
+Price inputs preserve typing while live indicators
+continue updating. Confirmed changes persist on the backend with the alert.
+Old Bid/Ask preferences now use the midpoint too.
+
+Up to 64 alerts are saved in **`data/price_alerts.sqlite3`**, separately from the
+market database. This stores alert settings, mute preferences, previous prices
+and alarm state. Clients connected to this backend share the same alerts.
+After upgrading, open 8061 once in the browser/address that held your old alerts
+to import them automatically. A browser backup is retained under
+`alerts-before-backend-migration`. Import runs once per browser and does not
+overwrite newer server settings or restore deleted alerts. After that first
+import, no tab needs to stay open. The browser retains only a settings mirror and
+UI preferences such as drafts and manual display order.
+
+Source: `alerts_dashboard.py`, `dashboard_components/alert_backend.py`,
+`dashboard_components/price_alerts.py` and `dashboard_components/alert_audio.py`.
+
+## SEAC day counting
+
+On 8057, **Open in 8050** opens the currently selected product and exact structure
+in a new tab in the main dashboard's chart popup. Pending month-editor changes
+are included. Keep `main.py` running on its default port 8050. Structures absent
+from the main dashboard's table open as temporary chart selections; the table,
+saved settings and contract universe are not changed. Historical analysis uses
+the main dashboard's saved year count for that product (four years by default).
+Missing historical coverage shows a no-data message; it is not downloaded or
+filled automatically.
+
+On 8057, enabling **Zero base** shows a yellow vertical reference line, initially
+at today's expiry-axis position. Drag it horizontally, or use the mouse wheel
+while pointing at the line to move one weekday per step. Each displayed year
+subtracts its nearest observed settlement within the plotted window; ties use
+the earlier day. Candles, live markers, bid/ask bands and statistics use the same
+year-specific baseline. Moving the line updates the chart without pressing Plot
+and does not apply unsaved contract edits. Turning Zero base off restores prices.
+
+The main dashboard (`main.py`, port 8050) uses `analysis/seasonality.py` to
+combine SEAC settlements for the selected legs and align each contract year to
+expiry. Its axis uses Monday-Friday counts (`numpy.busday_count`), including
+unfinished contract years.
+
+Port 8057 also uses weekdays for settlement lines, daily minute candles, live
+markers, the today-relative window and rolling-statistics
+windows. Saturday/Sunday observations are excluded from its settlement and candle
+series. Friday to Monday advances one axis day. Weekday exchange holidays still
+count; this is not an exchange-specific trading calendar. The latest-year rolling
+statistics continue to exclude the day being evaluated.
+
+On 8057, **Today ± weekdays** sets the same number of weekdays before and after
+today (default 90, range 1–2000). Press **Plot** to apply it to the settlement
+lines, minute candles, live markers and chart limits. Settlement lines start
+visible. Other SD and Latest SD bands start hidden; use their controls or legend
+entries to show them. Other-years rolling mean, rolling historical P5–P95 and
+held-out historical zones start hidden; click their legend entries to show them.
+The scoring cards and score calculations have been removed from 8057.
+
 ## Data flow
+
+Live books are keyed by the stream payload's `instrumentId`, validated against
+the active subscription's requested IDs. The subscription item name can differ
+from the payload ID; it must not determine which contract receives a price.
+Updates with missing, invalid or unrequested payload IDs are discarded. Published
+book details retain `instrument_id` and `source_item` for diagnosis. This routing
+also applies to the live minute recorder. Restart the live manager after changing
+feed code; it cannot repair previously recorded prices automatically.
 
 Dashboards send complete structures through `DataClient` in `data_client.py`:
 
@@ -103,10 +341,11 @@ This read-time heuristic leaves database prices unchanged. The response reports
 `diagnostics.dropped_spikes` (also `normalized_spikes` for compatibility); callers can request `normalize_spikes=False` to
 inspect unmodified minute observations. It can suppress genuine short reversals
 and does not remove sustained distortions or all multi-minute anomalies.
-8057's daily candles use the same fetched-price and next-fetched/live-fallback
-settings as 8060. Their selected date windows and optional seasonality transforms
-can still differ. The standalone database cleanup script remains an explicit
-replacement tool; the extractor's drop rule never deletes stored rows.
+8057's daily candles use fetched minute prices. Existing live-recorded points
+use the next fetched price for the same instrument, retaining the stored live
+value if no next fetched price exists. The standalone database cleanup script
+remains an explicit replacement tool; the extractor's drop rule never deletes
+stored rows.
 `analysis/seasonality.py`, `analysis/forward_curve.py` and `analysis/rollover.py`
 now request complete structures themselves while retaining chart/calendar logic.
 Their duplicate `market_data/structure_*` adapter classes have been removed;
@@ -129,9 +368,8 @@ subscriptions and publishes results; `live_feed.py` handles the streamer;
 `live_pricing.py` calculates fallback prices and optimizes bid/ask sides;
 `live_server.py` serves HTTP quotes and the monitor.
 Chart refresh helpers live in `dashboard_components/chart_updates.py`.
-On the 8055 chart, bid/ask point hovers show the signed quoted components,
-book side and component price used. Only callers requesting `include_recipes`
-receive this compact breakdown; other quote responses stay unchanged.
+Quote callers requesting `include_recipes` receive a compact breakdown of
+signed quoted components, book side and component price used.
 
 The manager also publishes `alternatives`: unranked exact constructions, each
 with paired bid/ask, midpoint, sizes, component IDs/names/weights and side timestamps.
@@ -212,17 +450,51 @@ storage/imports; `queries.py` and `reader_snapshots.py` handle dashboard reads;
 The existing historical updater command is unchanged:
 
 ```powershell
-.\.venv\Scripts\python.exe -B -m market_data.watch
+python -B -m market_data.watch
 ```
 
 It is separate from the live manager. `diagnostics.cleanup_database` is an
 explicit master-data maintenance tool, not part of source cleanup or normal
 startup. The old `market_data.cleanup` command has been replaced by that module.
 
+To clear only the trailing seven days of minute data, stop the live manager and
+any running updater first. Preview the UTC window and affected row counts, then apply:
+
+```powershell
+python -B -m market_data.clear_recent_minutes --days 7
+python -B -m market_data.clear_recent_minutes --days 7 --apply
+python -B -m market_data.watch
+```
+
+Cleanup removes minute prices, their live-source markers and buffered live closes
+in that window. It backs up the master database and SQLite buffer before changing
+them. Older minutes and SEAC settlements are preserved. The window ends just after
+the current UTC minute; preview and apply each calculate their own window. Run the
+normal updater to refill available fetched history, then restart the live manager
+and dashboards. The updater refreshes SEAC normally without clearing it. Download
+sources may not cover every deleted live observation. Keep backups until verified.
+
+To replace both stored minute and SEAC history with a fresh source download, stop
+the live manager, other writers and dashboards first, then run:
+
+```powershell
+python -B -m market_data.watch --rebuild
+```
+
+This imports all history currently provided by the source endpoints into a fresh
+database. It does not retain old rows (including live-recorded minute rows) that
+are absent from those downloads. The current master remains in place during the
+import; both datasets must contain rows before publication. A
+`data/master_database.before_rebuild_*.duckdb` backup is created before replacing
+the master. Failed downloads/imports leave the current master unchanged. Restart
+the dashboards after completion. This does not reset the live recorder's separate
+SQLite buffer or change incoming live quotes; buffered minutes may be published
+when the live manager is restarted.
+
 For a one-time repair of fetched minute data for the last two calendar months:
 
 ```powershell
-.\.venv\Scripts\python.exe -B -m market_data.force_refresh_minutes
+python -B -m market_data.force_refresh_minutes
 ```
 
 This runs once and exits. It downloads spread history and force-overwrites every
@@ -236,14 +508,14 @@ under the shared writer lock. Progress is saved to `data/force_refresh_minutes.l
 To replace isolated minute spikes in the last two calendar months, preview first:
 
 ```powershell
-.\.venv\Scripts\python.exe -B -m market_data.clean_minute_spikes
+python -B -m market_data.clean_minute_spikes
 ```
 
 The preview writes `data/minute_spike_corrections_*.csv` with original and proposed
 prices. Apply the same detection rule with:
 
 ```powershell
-.\.venv\Scripts\python.exe -B -m market_data.clean_minute_spikes --apply
+python -B -m market_data.clean_minute_spikes --apply
 ```
 
 This is a heuristic, not proof that a market observation is wrong. It flags a
@@ -263,11 +535,11 @@ No tests, dashboards, application imports or database queries were run by the
 coding agent during this cleanup. With the manager running, use:
 
 ```powershell
-.\.venv\Scripts\python.exe -B -m diagnostics.manual_check --structure "CL X27 1MS" --structure "CO X27 1MS"
+python -B -m diagnostics.manual_check --structure "CL X27 1MS" --structure "CO X27 1MS"
 ```
 
 Open two dashboards and request the same structure: the 8071 monitor should show
 one row. Change one dashboard selection and confirm the other still updates.
-Check the main curve, SEAC live marker, minute candles and 8055 bid/ask lines.
+Check the main curve, SEAC live marker, minute candles and price alerts.
 Missing historical coverage remains an explicit no-data result. Archived tests
 refer to retired interfaces and are excluded from the current `tests/` folder.

@@ -5,14 +5,23 @@ It uses the existing `requests` dependency. DataFrame views additionally use the
 existing `pandas` dependency. Automatic browser login additionally uses the
 optional dependency in `API/requirements.txt`.
 
+Run commands from the V2 project root with the external environment activated:
+
+```powershell
+& "$env:USERPROFILE\.venvs\V2\Scripts\Activate.ps1"
+```
+
+See the [environment setup and paths](../market_data/README.md#python-environment-and-onedrive-backup)
+for activation, VS Code interpreter selection, recovery and backup instructions.
+
 ## Authentication
 
 To read and save the token automatically, install the optional login dependency
 once, then run the auth module:
 
 ```powershell
-.\.venv\Scripts\python.exe -m pip install -r API/requirements.txt
-.\.venv\Scripts\python.exe -m API.login
+python -m pip install -r API/requirements.txt
+python -m API.login
 ```
 
 This opens your installed Microsoft Edge browser with a dedicated persistent
@@ -34,7 +43,7 @@ and [response events](https://playwright.dev/python/docs/network#network-events)
 To capture automatically and immediately run a probe:
 
 ```powershell
-.\.venv\Scripts\python.exe -m API.probe --auto-login --endpoint ohlc
+python -m API.probe --auto-login --endpoint ohlc
 ```
 
 Subsequent probes can omit both login flags to use the saved token. Run the auth
@@ -46,7 +55,7 @@ For manual copy/paste instead:
 From the V2 project root, in PowerShell:
 
 ```powershell
-.\.venv\Scripts\python.exe -m API.probe --login
+python -m API.probe --login
 ```
 
 This opens https://qh-api.corp.hertshtengroup.com/apis/auth/ in your browser.
@@ -71,13 +80,13 @@ consume API quota. No probes have been run by the implementation agent.
 
 ```powershell
 # One endpoint, small response:
-.\.venv\Scripts\python.exe -m API.probe --login --endpoint ohlc --count 3
+python -m API.probe --login --endpoint ohlc --count 3
 
 # All five endpoints, sequentially:
-.\.venv\Scripts\python.exe -m API.probe --login --endpoint all --tas-payload API/examples/tas.json
+python -m API.probe --login --endpoint all --tas-payload API/examples/tas.json
 
 # Individual POST endpoint:
-.\.venv\Scripts\python.exe -m API.probe --login --endpoint tas --tas-payload API/examples/tas.json
+python -m API.probe --login --endpoint tas --tas-payload API/examples/tas.json
 ```
 
 The examples reproduce the supplied screenshot inputs with smaller counts.
@@ -99,7 +108,7 @@ authentication-shaped response fields are redacted. Errors omit response bodies.
 ### Local testing dashboard
 
 ```powershell
-.\.venv\Scripts\python.exe -m diagnostics.api_dashboard
+python -m diagnostics.api_dashboard
 ```
 
 Open http://127.0.0.1:8058. Select a stored contract or enter another QH code,
@@ -280,13 +289,13 @@ The probe uses the 60-second cache by default and reports `cached`, cache age,
 and expiry on hits. To deliberately obtain fresh data:
 
 ```powershell
-.\.venv\Scripts\python.exe -m API.probe --endpoint ohlc --no-cache
+python -m API.probe --endpoint ohlc --no-cache
 ```
 
 Offline cache checks are provided for you to run; they make no API calls:
 
 ```powershell
-.\.venv\Scripts\python.exe -m API.check_cache
+python -m API.check_cache
 ```
 
 Batch up to 50 instruments where documented; larger lists are rejected so callers

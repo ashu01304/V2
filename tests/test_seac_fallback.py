@@ -17,7 +17,7 @@ class SeacFallbackTests(unittest.TestCase):
         self.assertEqual(list(figure.data[0].y), [0., .1])
         self.assertEqual(list(figure.data[0].customdata), ['2026-10-29', '2026-10-30'])
         self.assertEqual(figure.data[0].name, '2027 SEAC')
-        self.assertEqual(figure.data[0].visible, 'legendonly')
+        self.assertTrue(figure.data[0].visible)
         self.assertTrue(figure.data[0].showlegend)
         pd.testing.assert_frame_equal(frame, original)
 

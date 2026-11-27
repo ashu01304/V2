@@ -50,8 +50,35 @@
     function paint(cell, key) {
         var bookmarked = bookmarks.has(key);
         cell.toggleAttribute("data-bookmarked", bookmarked);
+        var record = rangePositions[key];
+        var details = record && typeof record === "object" ? record : {};
+        var scores = cell.querySelector(".bookmark-scores");
+        if (!bookmarked) {
+            if (scores) scores.remove();
+        } else {
+            if (!scores) {
+                scores = document.createElement("div");
+                scores.className = "bookmark-scores";
+                cell.appendChild(scores);
+            }
+            var scoreValues = [details.sd_distance, details.historical_distance];
+            var scoreBounds = [details.sd_bound, details.historical_bound];
+            var labels = ["Distance to current-year ±1.75 SD (10 prior calendar days)",
+                          "Distance to historical P5–P95 (8 years, 10-day rolling window)"];
+            while (scores.children.length < 2) scores.appendChild(document.createElement("span"));
+            scoreValues.forEach(function(value, index) {
+                var score = scores.children[index];
+                var bound = scoreBounds[index];
+                var text = Number.isFinite(value) ? value.toFixed(1) + "%" +
+                    (bound === "U" || bound === "L" ? " " + bound : "") : "—";
+                if (score.textContent !== text) score.textContent = text;
+                score.title = labels[index] + "; positive inside, negative outside; % of full band width. Fresh live price required.";
+                score.setAttribute("aria-label", labels[index] + ": " + (Number.isFinite(value) ? text : "unavailable"));
+                score.classList.toggle("low-band-distance", Number.isFinite(value) && value < 20);
+            });
+        }
         var indicator = cell.querySelector(".bookmark-range");
-        var position = rangePositions[key];
+        var position = typeof record === "number" ? record : details.position;
         if (!bookmarked || !Number.isFinite(position)) {
             if (indicator) indicator.remove();
             return;
@@ -77,6 +104,7 @@
                 if (bookmarks.has(key)) keys.push(key);
             }
         });
+        root.toggleAttribute("data-bookmark-focus", keys.length > 0);
         var changed = JSON.stringify(keys) !== JSON.stringify(visibleKeys);
         visibleKeys = keys;
         if (changed && keys.length) refreshRanges();
@@ -88,7 +116,7 @@
         try {
             var response = await fetch("/_bookmark-ranges", {
                 method: "POST", headers: {"Content-Type": "application/json"},
-                body: JSON.stringify({keys: visibleKeys})
+                body: JSON.stringify({keys: visibleKeys, include_distances: true})
             });
             rangePositions = response.ok ? await response.json() : {};
         } catch (error) {

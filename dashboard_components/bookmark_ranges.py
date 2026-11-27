@@ -14,6 +14,7 @@ from market_data import MarketData
 from market_data.queries import database_signature
 from market_data.workflow_client import WorkflowLiveClient,full_structure
 from market_data.data_client import DataClient
+from .bookmark_scores import bookmark_distances
 
 
 class BookmarkRanges:
@@ -113,6 +114,11 @@ def register_bookmark_ranges(app, universe, format_contract_label):
         if not selections:
             return jsonify({})
         try:
-            return jsonify(service.positions(selections))
+            positions = service.positions(selections)
         except (OSError, RuntimeError, ValueError, TypeError, duckdb.Error, RequestException):
-            return jsonify({})
+            positions = {}
+        if body.get('include_distances') is True:
+            distances = bookmark_distances(selections)
+            return jsonify({key: {'position': positions.get(key), **distances[key]}
+                            for key, _, _ in selections})
+        return jsonify(positions)

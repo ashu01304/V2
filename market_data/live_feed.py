@@ -13,7 +13,7 @@ from .live_pricing import optimize_side, available_quote, available_construction
 
 SERVER='https://ls.prod-live.hertshtengroup.com'
 AUTH='https://insight.corp.hertshtengroup.com/test/amrit/externalapi.php?request=gettmsaltokenwithuser'
-FIELDS=['bidPrice','askPrice','bidQuantity','askQuantity']
+FIELDS=['bidPrice','askPrice','bidQuantity','askQuantity','instrumentId']
 
 
 def number(value):
@@ -22,6 +22,19 @@ def number(value):
         return value if math.isfinite(value) else None
     except (TypeError,ValueError):
         return None
+
+
+def update_instrument(update, allowed_ids):
+    """The payload identifies the book; subscription item names can be reordered."""
+    instrument = update.getValue('instrumentId')
+    instrument = str(instrument).strip() if instrument is not None else ''
+    instrument = instrument.removeprefix('TT-')
+    if not instrument.isascii() or not instrument.isdigit():
+        raise ValueError('Live update missing a valid instrumentId; quote discarded')
+    tt = 'TT-' + instrument
+    if tt not in allowed_ids:
+        raise ValueError('Live update instrumentId was not requested in this subscription; quote discarded')
+    return tt
 
 
 def exposure(product,legs):
@@ -213,15 +226,21 @@ class LiveFeed:
                                 self.state['failed']=True
                                 owner.errors.append(f'Subscription {code}: {safe(message)}')
                     def onItemUpdate(self,update):
-                        tt='TT-'+update.getItemName().removesuffix('-2')
                         now=datetime.now(timezone.utc)
                         with owner.lock:
+                            try:
+                                tt=update_instrument(update,self.entries)
+                            except ValueError as error:
+                                if str(error) not in owner.errors:
+                                    owner.errors.append(str(error))
+                                return
                             if generation!=owner.generation or not self.state['active'] or tt not in owner.metadata:
                                 return
                             old=owner.books.get(tt,{})
                             owner.books[tt]=dict(bid=number(update.getValue('bidPrice')),ask=number(update.getValue('askPrice')),
                                 bid_size=number(update.getValue('bidQuantity')),ask_size=number(update.getValue('askQuantity')),
                                 received_at=now.isoformat(),received=now.timestamp(),group=group,
+                                instrument_id=tt.removeprefix('TT-'),source_item=update.getItemName(),
                                 snapshot=update.isSnapshot(),live_updates=old.get('live_updates',0)+int(not update.isSnapshot()))
                             book=owner.books[tt]
                             if (owner.recorder is not None and not book['snapshot'] and tt in owner.accepted
@@ -329,7 +348,8 @@ class LiveFeed:
             for part in alternative['components']:
                 book=books[part['tt_id']]
                 part.update(structure=labels.get(part['tt_id'],part['tt_id']),
-                    bid=book['bid'],ask=book['ask'],timestamp=book['received_at'])
+                    bid=book['bid'],ask=book['ask'],timestamp=book['received_at'],
+                    bid_size=book.get('bid_size'),ask_size=book.get('ask_size'),fresh=book['fresh'])
         state['alternatives']=alternatives
         state['alternatives_truncated']=truncated
         state['alternatives_scope']='Direct, named and spread constructions; up to 64 combinations per route, plus discovered mixes'

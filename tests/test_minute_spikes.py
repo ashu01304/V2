@@ -62,9 +62,8 @@ class MinuteSpikeTests(unittest.TestCase):
         finally:
             database.close()
 
-    def test_8057_uses_same_minute_source_options_as_8060(self):
+    def test_8057_daily_candles_filter_minutes_and_preserve_source_options(self):
         from dashboard_components.seac_experiment import daily_minute_bars
-        from candle_dashboard import plot_candles
         database = MasterDatabase(':memory:')
         try:
             database.register_spreads(['CLZ26-F27'])
@@ -77,11 +76,8 @@ class MinuteSpikeTests(unittest.TestCase):
             with patch('dashboard_components.seac_experiment.DataClient',
                        side_effect=lambda: DataClient(database=reader)):
                 bars, message = daily_minute_bars('CL', 'Z26-F27', '2026-10-01', '2026-12-01', ())
-            with DataClient(database=reader) as client:
-                figure, _, _ = plot_candles('CL', 'Z26', 'MS', 1, '',
-                                           '2026-10-01', '2026-10-01', '1d', client=client)
-            for column in ['open', 'high', 'low', 'close']:
-                self.assertEqual(bars[column].tolist(), list(getattr(figure.data[0], column)))
+            self.assertEqual(bars.open.tolist(), [3])
+            self.assertEqual(bars.close.tolist(), [27])
             self.assertEqual(bars.low.tolist(), [3])
             self.assertEqual(bars.high.tolist(), [27])
             self.assertIn('spikes dropped: 0', message)

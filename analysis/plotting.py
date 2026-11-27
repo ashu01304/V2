@@ -1,6 +1,7 @@
 import plotly.graph_objects as go
 
 from analysis.expression import parse_expression
+from analysis.hover import compact_hover
 
 
 class OHLCPlotter:
@@ -20,14 +21,14 @@ class OHLCPlotter:
                 fig.add_trace(go.Candlestick(
                     x=x, open=df["Open"], high=df["High"],
                     low=df["Low"], close=df["Close"], name=instrument,
-                    text=timestamps, hoverinfo="name+x+y+text",
+                    text=timestamps,
+                    hovertemplate="%{text}<br>O %{open:.5g} · C %{close:.5g}<br>L %{low:.5g} · H %{high:.5g}<extra></extra>",
                 ))
             elif chart_type == "line":
                 fig.add_trace(go.Scatter(
                     x=x, y=df["Close"], mode="lines", name=instrument,
                     customdata=timestamps,
-                    hovertemplate=(f"{instrument}<br>Candle: %{{x}}<br>Time: %{{customdata}}"
-                                   "<br>Close: %{y}<extra></extra>"),
+                    hovertemplate="%{customdata}<br>Close: %{y:.5g}<extra></extra>",
                 ))
             else:
                 raise ValueError("chart_type must be 'candlestick' or 'line'")
@@ -71,6 +72,7 @@ class OHLCPlotter:
             hovermode="closest",
             height=height,
         )
+        compact_hover(fig)
         if show:
             fig.show()
         return fig
@@ -107,11 +109,11 @@ class SeasonalityPlotter:
             template="plotly_dark", paper_bgcolor='black', plot_bgcolor='black',
             xaxis=dict(tickformat='%b %d', gridcolor='#333'),
             yaxis=dict(title="Price", gridcolor='#333'),
-            hovermode="x unified", title=title,
+            hovermode="closest", title=title,
             height=900,
             width=900,
         )
-        fig.show()
+        compact_hover(fig).show()
 
     def plot_seasonality(self, result, title="Seasonality"):
         fig = self.build_seasonality_figure(result, title)
@@ -191,14 +193,14 @@ class SeasonalityPlotter:
             xaxis=dict(title=result.get("xaxis_title", "Month before expiry"),
                        tickmode="auto", nticks=6, gridcolor='#333'),
             yaxis=dict(title="Value", gridcolor='#333'),
-            hovermode="x unified",
+            hovermode="closest",
             uirevision=f"seasonality:{title}",
             legend=dict(orientation="h", yanchor="bottom", y=1.02,
                         xanchor="left", x=0),
             margin=dict(l=55, r=20, t=95, b=50),
             height=height,
         )
-        return fig
+        return compact_hover(fig)
 
     def build_rollover_figure(self, result, title="Strategy Rollover", height=800):
         fig = go.Figure()
@@ -227,15 +229,14 @@ class SeasonalityPlotter:
         fig.add_hline(y=0, line_color="#64748b", line_width=1)
         fig.update_layout(
             template="plotly_dark", paper_bgcolor="black", plot_bgcolor="black",
-            title=title, xaxis=dict(title="Previous strategy ← rollover → Next strategy",
-                                   gridcolor="#333"),
-            yaxis=dict(title="Change from rollover", gridcolor="#333"),
-            hovermode="x unified", uirevision=f"rollover:{title}",
+            title=title, xaxis=dict(gridcolor="#333", showticklabels=True, automargin=True),
+            yaxis=dict(gridcolor="#333", showticklabels=True, automargin=True),
+            hovermode="closest", uirevision=f"rollover:{title}",
             legend=dict(orientation="h", yanchor="bottom", y=1.02,
                         xanchor="left", x=0),
             margin=dict(l=55, r=20, t=100, b=55), height=height,
         )
-        return fig
+        return compact_hover(fig)
 
     def build_forward_curve_figure(self, result, symbol, expression, height=400):
         fig = go.Figure()
@@ -274,13 +275,14 @@ class SeasonalityPlotter:
         fig.update_layout(
             template="plotly_dark", paper_bgcolor="black", plot_bgcolor="black",
             title=f"{symbol} {expression} Forward Curve",
-            xaxis=dict(title="Shifted expression", gridcolor="#333",
+            xaxis=dict(gridcolor="#333",
+                       showticklabels=True, automargin=True,
                        type="category", categoryorder="array", categoryarray=labels,
                        tickmode="array", tickvals=labels[::2], tickangle=-35),
-            yaxis=dict(title="Price", gridcolor="#333"), hovermode="x unified",
+            yaxis=dict(gridcolor="#333", showticklabels=True, automargin=True), hovermode="closest",
             uirevision=f"forward-curve:{symbol}:{expression}",
             legend=dict(orientation="h", yanchor="bottom", y=1.02,
                         xanchor="left", x=0),
             margin=dict(l=55, r=20, t=95, b=75), height=height,
         )
-        return fig
+        return compact_hover(fig)

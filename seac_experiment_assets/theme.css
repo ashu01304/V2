@@ -34,6 +34,21 @@ body {
 .seac-controls { min-height: 54px; }
 .seac-controls label, .seac-toolbar label { display: flex; gap: 7px; align-items: center; white-space: nowrap; }
 .seac-controls label > span, .seac-toolbar label > span { color: #cbd5e1; font-weight: 600; }
+#seac-add-alert { color: #facc15; text-decoration: none; border: 1px solid #41414b; padding: 6px 9px; white-space: nowrap; }
+#seac-add-alert:hover { background: #272411; }
+#seac-open-main { color: #facc15; text-decoration: none; border: 1px solid #41414b;
+    padding: 6px 9px; white-space: nowrap; border-radius: 4px; }
+#seac-open-main:hover { background: #272411; }
+#seac-open-main:not([href]) { opacity: .45; pointer-events: none; }
+.seac-alert-form { gap: 12px; border: 1px solid #41414b; padding: 10px; margin: 0 4px 8px; background: #111114; }
+.seac-alert-form strong { color: #facc15; overflow-wrap: anywhere; }
+.seac-alert-form .dash-input-container:has(#seac-alert-target) {
+    flex: 0 0 120px; width: 120px; min-width: 120px; height: 34px;
+    border: 1px solid #64748b; background: #08080b;
+}
+.seac-alert-form #seac-alert-target { width: 100%; min-width: 0; height: 32px; box-sizing: border-box; }
+.seac-alert-form #seac-alert-direction { min-width: 155px; }
+#seac-alert-result:not(:empty), #seac-alert-error:not(:empty) { padding: 4px 6px 8px; }
 .seac-controls .dash-dropdown, .seac-toolbar .dash-dropdown { min-width: 125px; }
 .seac-controls input[type=number] { width: 56px; }
 .seac-builder {
@@ -116,6 +131,7 @@ body {
 .seac-expression { text-align: center; padding: 8px 8px 0; color: #fde68a; font-family: Consolas, monospace;
     overflow-wrap: anywhere; min-height: 16px; }
 .seac-status { color: #9ca3af; font-size: 11px; padding: 5px; min-height: 14px; }
+.seac-status:not(:has(.seac-error)) { display: none; }
 .seac-error { color: #fda4af; }
 .seac-chart { width: 100%; min-height: 650px; }
 .seac-notes { color: #9ca3af; line-height: 1.6; padding: 10px 5px; font-size: 11px; }

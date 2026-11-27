@@ -21,6 +21,7 @@ from analysis.seasonality import Seasonality
 from analysis.contract_universe import load_universe
 from dashboard_components.minute_charts import minute_charts_layout, register_minute_chart_callbacks
 from dashboard_components.bookmark_ranges import register_bookmark_ranges
+from dashboard_components.main_chart_link import load_linked_chart, message_figure
 
 RANK_YEARS = 4
 
@@ -320,6 +321,7 @@ app = Dash(__name__)
 app.title = "Market Curves"
 plotter = SeasonalityPlotter()
 app.layout = html.Div([
+    dcc.Location(id="main-url", refresh=False),
     html.Div([
         control("Product", dcc.Dropdown(
             id="product-selector",
@@ -686,12 +688,27 @@ def update_table_columns(selected, _, selected_products, __, saved_years, values
     ),
     Input("close-modal", "n_clicks"),
     Input("modal-backdrop", "n_clicks"),
+    Input("main-url", "search"),
     State("selected-cell", "data"),
-    prevent_initial_call=True,
+    State("product-year-preferences", "data"),
 )
-def toggle_chart(cells, close_clicks, backdrop_clicks, selected_cell):
+def toggle_chart(cells, close_clicks, backdrop_clicks, search, selected_cell, saved_years):
     hidden = {"display": "none"}
     trigger = ctx.triggered_id
+    if trigger == "main-url" or (trigger is None and search):
+        modal = {"display": "flex", "position": "fixed", "inset": "0", "zIndex": "999",
+                 "alignItems": "center", "justifyContent": "center"}
+        try:
+            linked = load_linked_chart(search, saved_years)
+        except (ValueError, TypeError, KeyError) as error:
+            return message_figure(f'Cannot open linked structure: {error}'), modal, None
+        except Exception as error:
+            log_dashboard(f"Linked structure unavailable: {error}")
+            return message_figure('Unable to load this structure. Check the data service and server terminal.'), modal, None
+        if linked is None:
+            return no_update, no_update, no_update
+        figure, selection = linked
+        return figure, modal, selection
     if trigger == "close-modal" or trigger == "modal-backdrop":
         cleared = {"active_cell": None, "selected_cells": []}
         for item in ctx.inputs_list[0]:

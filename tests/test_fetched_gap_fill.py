@@ -24,7 +24,7 @@ class FetchedGapFillTests(unittest.TestCase):
             """)
             database._connection.execute("""INSERT INTO live_spread_keys
                 SELECT timestamp,instrument FROM spread_prices WHERE price>100""")
-            # The 8060 read path follows the same rule, including anchors
+            # The fetched-minute read path follows the same rule, including anchors
             # outside the selected dates and live fallback at the trailing edge.
             reader = memory_reader(database._connection)
             frame = reader.structure_minutes(

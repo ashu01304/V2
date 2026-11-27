@@ -21,13 +21,15 @@ def _temporary(name, directory=DATA_DIR):
     return Path(directory) / f".{name}_{uuid4().hex}.tmp"
 
 
-def update(database_path=DATABASE_PATH, include_settlements=True):
+def update(database_path=DATABASE_PATH, include_settlements=True, *, rebuild=False):
     """One explicit historical import, coordinated with the live-minute writer."""
     with writer_lock(database_path):
-        return _update_locked(database_path, include_settlements)
+        if rebuild and not include_settlements:
+            raise ValueError('A full rebuild must include SEAC settlements.')
+        return _update_locked(database_path, include_settlements, rebuild=rebuild)
 
 
-def _update_locked(database_path, include_settlements):
+def _update_locked(database_path, include_settlements, *, rebuild=False):
     database_path = Path(database_path).resolve()
     database_path.parent.mkdir(parents=True, exist_ok=True)
     temporary_database = _temporary("master_database", database_path.parent)
@@ -37,11 +39,11 @@ def _update_locked(database_path, include_settlements):
     try:
         logger.info("Import selection | minute: %s | SEAC: %s",
                     ", ".join(sorted(MINUTE_PRODUCTS)), ", ".join(SEAC_PRODUCTS))
-        if database_path.exists():
+        if database_path.exists() and not rebuild:
             logger.info("Copying existing database to %s", temporary_database)
             shutil.copy2(database_path, temporary_database)
         else:
-            logger.info("First import: final database will appear after the full import succeeds.")
+            logger.info("Fresh import: existing database stays in place until the full import succeeds.")
 
         logger.info("Downloading spread history...")
         spreads.download(spread_file)
@@ -96,6 +98,15 @@ def _update_locked(database_path, include_settlements):
             spreads_after, settlements_after = database.row_counts()
         finally:
             database.close()
+
+        if rebuild:
+            if spreads_after <= 0 or settlements_after <= 0:
+                raise ValueError('Rebuild requires nonempty minute and SEAC datasets; existing database was not changed.')
+            if database_path.exists():
+                backup = database_path.with_name(
+                    f"{database_path.stem}.before_rebuild_{datetime.now():%Y%m%d_%H%M%S}_{uuid4().hex[:8]}.duckdb")
+                shutil.copy2(database_path, backup)
+                logger.info("Original database backed up to %s", backup)
 
         incoming = database_path.with_suffix(".duckdb.incoming")
         logger.info("Publishing database to %s", database_path)

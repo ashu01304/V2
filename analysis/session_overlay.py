@@ -9,6 +9,7 @@ from plotly.colors import qualitative
 
 from analysis.intraday_chart import price_precision, round_price
 from market_data.workflow_client import SESSION_TIMEZONE, SESSION_MINUTES
+from analysis.hover import compact_hover
 
 
 def session_lines(minutes):
@@ -40,7 +41,7 @@ def make_session_live_trace(minutes, product, zero_base, live_quote):
         marker={"size": 12, "color": "#22c55e",
                 "line": {"color": "#dcfce7", "width": 2}},
         hovertemplate=(f"%{{customdata[0]}} Chicago<br>Live: %{{customdata[1]:.{decimals}f}}"
-                       f"<br>Value: %{{y:.{decimals}f}}<extra></extra>"),
+                       "<extra></extra>"),
     )
     if not live_quote:
         return trace
@@ -89,8 +90,6 @@ def make_session_overlay(minutes, product, expression, zero_base=True, label=Non
                         for clock, price in zip(clocks, samples)],
             hovertemplate=(
                 f"%{{customdata[0]}} Chicago<br>Value: %{{y:.{decimals}f}}"
-                f"<br>Price: %{{customdata[1]:.{decimals}f}}"
-                f"<br>First available (%{{customdata[3]}}): %{{customdata[2]:.{decimals}f}}"
                 "<extra>%{fullData.name}</extra>"
             ),
         ))
@@ -100,17 +99,18 @@ def make_session_overlay(minutes, product, expression, zero_base=True, label=Non
     ticks = list(range(0, SESSION_MINUTES, 120)) + [SESSION_MINUTES]
     figure.update_layout(
         template="plotly_dark", paper_bgcolor="#111827", plot_bgcolor="#111827",
-        height=680, hovermode="x unified", dragmode="zoom",
+        height=680, hovermode="closest", dragmode="zoom",
         margin={"l": 65, "r": 15, "t": 65, "b": 60},
         font={"color": "#f8fafc"},
         uirevision=f"{product}:{expression}:{bool(zero_base)}",
-        xaxis={"range": [0, SESSION_MINUTES],
+        xaxis={"showticklabels": True, "automargin": True,
+               "range": [0, SESSION_MINUTES],
                "tickmode": "array", "tickvals": ticks,
                "ticktext": [f"{(17 + minute // 60) % 24:02d}:00" for minute in ticks]},
-        yaxis={"tickformat": f".{decimals}f"},
+        yaxis={"tickformat": f".{decimals}f", "showticklabels": True, "automargin": True},
         legend={"orientation": "h", "x": 0, "y": 1.02,
                 "xanchor": "left", "yanchor": "bottom", "font": {"size": 11}},
     )
     if zero_base:
         figure.add_hline(y=0, line_color="#94a3b8", line_width=1)
-    return figure
+    return compact_hover(figure)
