@@ -3,13 +3,15 @@ import pandas as pd
 import threading
 import time
 from analysis.expression import parse_expression
+from analysis.expiry import OfficialExpiryLookup
 from market_data.queries import MarketData,database_signature
 from market_data.data_client import DataClient
-from market_data.structure_parser import MONTHS,month_code
+from market_data.structure_parser import MONTHS,month_code,parse_structure
 from market_data.workflow_client import WorkflowLiveClient,full_structure
 
 _settlement_cache={}
 _cache_lock=threading.Lock()
+FORWARD_CONTRACT_LIMIT=16
 
 
 class ForwardCurve:
@@ -25,7 +27,7 @@ class ForwardCurve:
         return ''.join(('-' if weight<0 else '+' if i else '')+
             (f'{abs(weight):g}*' if abs(weight)!=1 else '')+code for i,(weight,code) in enumerate(legs))
 
-    def calculate(self,symbol,expression):
+    def calculate(self,symbol,expression,*,as_of=None):
         legs=parse_expression(expression)
         if not legs:
             return dict(live=[],settlements=[])
@@ -34,14 +36,30 @@ class ForwardCurve:
         offsets=[(weight,ordinal(code)-first) for weight,code in legs]
         months=self.live.client.live_resolver._call('GET','/universe',params={'product':symbol})['months']
         available={ordinal(code) for code in months}
-        today=pd.Timestamp.now(tz='UTC')
+        today=pd.Timestamp(as_of) if as_of is not None else pd.Timestamp.now(tz='Europe/London')
+        today=today.date()
+        expiries=OfficialExpiryLookup()
         first_active=today.year*12+today.month-1
         shifted=[]
         for anchor in sorted(available):
             if anchor<first_active or not all(anchor+offset in available for _,offset in offsets):
                 continue
             raw=self._format([(weight,month_code(anchor+offset)) for weight,offset in offsets])
-            shifted.append((anchor,raw,full_structure(symbol,raw)))
+            text=full_structure(symbol,raw)
+            # Delivery month alone does not establish whether trading has ended.
+            # Every nonzero underlying leg must still be active, including both
+            # CL and CO legs of a box. Expiry dates are inclusive.
+            expired=False
+            for product,code in parse_structure(text).settlement_legs():
+                expiry=expiries.get(product,code)
+                if expiry is not None and pd.notna(expiry) and pd.Timestamp(expiry).date()<today:
+                    expired=True
+                    break
+            if expired:
+                continue
+            shifted.append((anchor,raw,text))
+            if len(shifted)==FORWARD_CONTRACT_LIMIT:
+                break
         self.live.replace([text for _,_,text in shifted])
         quotes=self.live.quotes(symbol,[raw for _,raw,_ in shifted])
         points=[dict(contract=raw,label=month_code(anchor),order=anchor,price=quotes.get(raw,{}).get('value'),

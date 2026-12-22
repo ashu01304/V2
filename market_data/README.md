@@ -4,22 +4,18 @@
 
 | Location | Purpose |
 | --- | --- |
-| `main.py`, `dashboard.py`, `dashboard_components/` | Main dashboard and chart components |
-| `seac_experiment.py`, `seac_experiment_assets/` | Experimental rolling statistics, port 8057 |
+| `dashboard_components/` | Shared selectors, alerts and chart sections |
+| `seac_experiment.py`, `seac_experiment_assets/` | Experimental rolling statistics, port 8060 |
 | `alerts_dashboard.py`, `alerts_dashboard_assets/` | Simple visual live-price alerts, port 8061 |
+| `intraday_dashboard.py`, `intraday_dashboard_assets/` | Intraday price charts and date heatmap, port 8062 |
+| `forward_curve_playback.py`, `forward_curve_playback_assets/` | Historical forward-curve playback, port 8063 |
 | `market_data/` | Production data access, resolvers, live manager and historical imports |
 | `API/` | QH REST API client, authentication, cache and endpoint wrappers |
 | `diagnostics/` | Optional API chart comparison and standalone direct-feed tester |
 | `tests/` | Current regression checks; run manually |
-| `archive/` | Retired live bridge, original structure lab and historical tests |
 | `data/` | Master database, saved contract catalogue and other local data |
 | `analysis/` | Shared chart calculations using the common data client |
 | `Tools/` | Separate tools repository; unchanged |
-
-Archived files are retained for reference, with their original imports and paths.
-They are not maintained runnable entry points. The previous detailed README is
-saved as `archive/legacy_live/previous_market_data_README.md`. Do not run archived
-live servers alongside the production manager.
 
 ## Python environment and OneDrive backup
 
@@ -52,7 +48,7 @@ run `deactivate`. The old project-local `.venv` is no longer the environment to 
 If PowerShell blocks activation, use the executable directly; activation is optional:
 
 ```powershell
-& "$env:USERPROFILE\.venvs\V2\Scripts\python.exe" main.py
+& "$env:USERPROFILE\.venvs\V2\Scripts\python.exe" seac_experiment.py
 ```
 
 In VS Code, press **Ctrl+Shift+P**, choose **Python: Select Interpreter**, then
@@ -110,20 +106,115 @@ Then start whichever dashboards you need:
 
 | Dashboard | Command after `python -B` | Port |
 | --- | --- | --- |
-| Main | `main.py` | 8050 |
-| SEAC experiment | `seac_experiment.py` | 8057 |
+| SEAC experiment | `seac_experiment.py` | 8060 |
 | Live price alerts | `alerts_dashboard.py` | 8061 |
+| Intraday charts | `intraday_dashboard.py` | 8062 |
+| Forward curve playback | `forward_curve_playback.py` | 8063 |
+| Forward curve lab | `sharing_test_dashboard.py` | 8064 |
 | Live structure watchlist | `-m market_data.live_dashboard` | 8070 |
 
-8057's latest-year daily candles use stored minute observations. They retain
+Forward curves share a **16-contract maximum**, applied after expiry filtering.
+The live calculation, shared chart renderer, SEAC related chart, curve lab and
+historical playback all use this limit. Lab and playback contract-count controls
+default to 16 and can show fewer contracts, but cannot exceed 16. Historical lines,
+error tables and total-error charts use the same displayed contracts. Only the
+contract-count preference is reset when migrating an old value above the new limit.
+
+The forward curve lab reuses the former sharing-test entry point:
+`python sharing_test_dashboard.py` opens it on **http://127.0.0.1:8064**.
+Choose a product and use the standard contract selector, then press **Plot**.
+The chart shows the live forward curve and two previous settlement curves using
+the shared forward-curve calculation. Live prices update silently every 10 seconds
+while zoom, pan, months and legend selections remain unchanged.
+The curve starts with unexpired contracts using the stored official expiry dates
+of every underlying leg, including both CL and CO for BOX. Expiry day is included;
+the contract is excluded from the next day. The displayed contract limit is applied
+after expiry filtering, and all historical curves and error tables align to that
+same set of currently unexpired contracts. Dashed amber lines
+join each live point to the point two positions ahead, skipping the middle dot.
+Middle-dot hover shows its neighbour-line value and signed price deviation. Missing
+triplet prices do not produce comparison lines. The same chart also contains a
+least-squares quadratic fitted to every rolling group of four consecutive live contracts, using equally
+spaced contract positions. A window with any missing price is skipped. Neighbour
+lines and four-point quadratic fits are hidden by default; enable them in the
+legend. Both update silently with live quotes. No outlier thresholds are applied yet.
+**Contracts shown** limits all plotted curves to the first N contracts; press
+**Plot** to apply. The full-width summary below the combined plot has contracts in
+columns and one row per method: neighbour line, best-fitting quadratic, and
+endpoint-constrained quadratic. Each cell sums that contract's signed errors
+across valid windows. Opposite errors cancel; the values are not absolute errors
+or averages. Errors use four decimals, and contracts with no valid calculation
+stay blank. Neighbour-line error is the middle price minus the average of its
+two neighbours.
+A bold **Total** row in each live and settlement table sums the three method
+rows for each contract. Missing method values are ignored; a fully missing column
+stays blank. Totals retain the error signs.
+
+The endpoint-constrained quadratic overlay compares candidates in each rolling four-point
+window. Both candidates pass through the first and last points; one also uses the
+first middle point, the other the second middle point. The candidate with the
+smaller absolute error at its unused point is selected. With equally spaced
+contract positions these errors tie mathematically, so the earlier middle point
+is used as the deterministic tie-break. Hover on a checked-point diamond shows
+the window, included middle contract, predicted price and signed held-out error.
+All three methods share one chart, with separate legend entries. Neighbour and
+fitted lines start hidden. Missing windows are skipped, and live updates preserve
+the chart's zoom and legend selections.
+
+Error is actual price minus the fitted value: positive means above the model,
+negative means below. Interpolated quadratic points have zero error; the unused
+middle point carries the held-out error. The summary refreshes with live quotes
+without reloading the plot.
+Two additional full-width summary tables apply the same calculations to the latest
+two available settlement dates strictly before today in London. Actual dates are
+shown in the headings, so weekends and holidays use the previous available trading
+dates. All three tables use the same contract columns and limit. Missing historical
+prices remain blank. Settlement tables load on **Plot** and stay fixed during live
+refreshes; a settlement for today does not displace either previous-day table.
+The **Total error by contract** chart below the tables plots their Total rows as
+three lines: live, previous settlement and second previous settlement. Its points
+use the exact table totals, with missing values left as gaps. Live updates restyle
+only the live line, preserving historical totals, chart zoom and legend choices.
+**Open playback** in the forward-curve chart opens port 8063 in a new tab, carrying
+the plotted product, exact weighted structure and displayed contract count. Playback
+preselects the shared selector and loads the curve automatically using its current
+date range and timeframe. Outright structures select daily settlements automatically.
+The link follows the plotted curve, including when there are unplotted selector edits.
+
+Forward Curve Playback is at **http://127.0.0.1:8063**. Choose the product,
+contract with the shared month-strip selector, timeframe, date range and number of contracts,
+then click **Load curve**.
+Play/Pause, Previous/Next and the timeline slider navigate actual settlement dates;
+speed, loop and a fixed price axis control playback. **Daily settlement** uses
+SEAC and compares the selected date with two previous available trading dates.
+The **1, 5, 10, 15, 30 and 60-minute** options use stored minute prices for spreads,
+flies and zero-net combinations; outright contracts require daily settlements.
+Intraday snapshots take the last observed price in each interval, label the interval
+close in London time, and show the actual quote time on hover. The other two lines
+are the previous two available interval snapshots. No prices carry into empty
+intervals unless another contract supplies a snapshot and every carried leg is
+within 5 minutes at that close. The leg fallback is fixed at 5 minutes:
+at each observed update, a missing leg can use its most recent earlier quote
+within that limit. Future quotes
+are never used. Hover shows the oldest leg quote time and how many earlier leg
+quotes were used. Daily settlements are unaffected. A final interval can close at midnight following the selected end date,
+but only contains quotes from within the selected dates.
+Zoom and pan stay unchanged when frames advance. Prices without an eligible quote stay missing.
+The displayed months stay at fixed positions throughout playback. Expired contracts
+disappear in place without shifting the other months or changing your view.
+Matching curves animate between recorded frames at the selected playback speed.
+Changes in missing quotes and large timeline jumps update directly.
+The movement is visual interpolation; hover values remain recorded observations.
+Playback runs in the browser after one load; input settings
+are saved locally across refreshes and server restarts.
+
+8060's latest-year daily candles use stored minute observations. They retain
 only prices inside each day's inclusive 10th-90th percentile range before
 calculating OHLC. Open/close use the first/last retained observations; prices
 are removed, not clipped. Empty filtered days are omitted. These are minute
 observation candles rather than trade-level OHLC.
 
-Restart running dashboards after this cleanup. The old
-`python -m structure_lab.dashboard` command is replaced by
-`python -m market_data.live_dashboard`.
+Start the live watchlist with `python -B -m market_data.live_dashboard`.
 
 Optional diagnostics:
 
@@ -132,11 +223,159 @@ python -B -m diagnostics.api_dashboard
 python -B -m diagnostics.standalone_live_quote_tester
 ```
 
-The API chart tester uses **8058**, avoiding the SEAC experiment's 8057 port.
+The API chart tester uses **8058**, avoiding the SEAC experiment's 8060 port.
 The standalone quote tester uses **8059** and explicitly opens its own direct
 streamer connections when Subscribe is clicked. It is independent of the shared
 manager. Its saved catalogue remains in `data/`; nothing is fetched on startup.
 For QH login, endpoint probes and dependencies, see `API/README.md`.
+
+## Shared contract selector
+
+8060, alerts (8061), and intraday charts (8062) use
+`dashboard_components/contract_selector.py` and its shared `contract_selector_assets/`.
+The common component owns the month strip, compact editor, quantity/structure
+wheel controls, clearing, saved selection loading, and drag/drop. Drag a populated
+month onto another displayed month to move its quantity and structure; dropping
+onto a populated month replaces that destination, matching 8060's behaviour.
+Each dashboard keeps its existing product control and consumes the selection.
+
+To reuse it, create a selector with a unique prefix, mount its layout, and register
+it once before serving requests:
+
+```python
+selector = ContractSelector('my-chart', product_id='my-product')
+# Include selector.layout() alongside dcc.Dropdown(..., id='my-product').
+selector.register(app)
+# Input(selector.ids['result'], 'data') provides product, expression, cells, months.
+```
+
+The default updates selections immediately. 8060 uses `commit_on_close=True`
+and `whole_counts=True` to retain its save-on-close editor and whole quantities;
+pressing Plot still applies the selected structure to its chart. `ids` overrides
+support existing integration points without duplicating the selector itself.
+
+## Intraday dashboard (8062)
+
+With the shared live manager running, run `python -B intraday_dashboard.py` and
+open **http://127.0.0.1:8062**. Choose a product and click contract months in the
+same month-strip style as the alerts dashboard. Each month supports a quantity
+and Leg, Spread, Fly or Defly; scroll over the editor controls or enter values.
+The **Last N days** control at the top defaults to **12** and is shared by both
+price charts and the date heatmap. It uses London calendar days including today;
+the overlay still groups observations into Chicago trading sessions. Selections
+and day changes update the two price charts automatically. Click a month's heading to clear
+it, or use **Clear selection** to start again.
+
+The two views share the selected contract:
+
+- **Price charts:** the main dashboard's shared minute candles, session overlay,
+  timeframe, shared day range, Zero base and live-marker callbacks. The two charts
+  remain stacked vertically.
+- **Date heatmap:** a date-by-time-window matrix
+  matching the annotated calendar layout: newest dates first, sticky dates and
+  time headers, bold tick moves and daily observed range.
+  Choose 5, 15 or 30 minute windows, or 1 hour, and use the shared **Last N days**
+  setting (1–30 calendar days, default 12), then **middle-click inside the heatmap panel**. Hours cover the full 00:00–24:00 day
+  in Europe/London, including daylight-saving changes. The table scrolls horizontally and vertically.
+  A two-handle **Time range** slider selects the visible start/end times, snapping
+  to the selected window size. Changing window size snaps the handles to the new
+  boundaries. Time filtering happens in the browser without reloading prices.
+  Changing the heatmap timeframe redraws immediately from the cached five-minute
+  data; no middle-click or database request is needed. Middle-click refreshes
+  the underlying snapshot when newer prices are wanted.
+  Coverage/help paragraphs, snapshot footer and successful-load counts are hidden;
+  coverage remains available on hover and errors remain visible when necessary.
+  Green/red colour follows the window's price move; cells show only the bold
+  tick change. Stored prices
+  are the only data source. No volume, Net,
+  NF, flow modes or flow-divergence outlines are shown, because stored minute
+  prices contain no buy/sell volume. Windows use the first and last available
+  prices, without requiring full minute coverage or filling gaps. An asterisk
+  marks partial or ongoing windows; hover shows coverage. No data means no valid
+  price observations; a single stored observation gives zero price change.
+  Ongoing windows use available closed minute observations. Daily range uses observed highs/lows within
+  the full London day (also identified on the date cell's tooltip). Each load is
+  a snapshot; changing days clears it until the
+  next middle-click refresh. Colour intensity uses a fixed six-tick scale without a UI control.
+  Window calculations use array slices rather than per-cell pandas tables;
+  browser snapshots contain only movement, labels and coverage. The browser
+  builds native HTML cells directly, without thousands of Dash components or
+  a second server round trip. No download control or screenshot capture is used
+  by the heatmap browser check.
+  **Time Window Bias** below the heatmap searches **5, 15 and 30 minute, and 1 hour**
+  cells with **1 or 3 consecutive columns**, independently of the displayed
+  heatmap's timeframe. It uses its own
+  maximum lookback (default 10 completed trading days, up to 30), independently of the
+  heatmap's calendar-day setting. A trading day here is an observed weekday row
+  in London time; today's row is excluded. The reader extends history as needed,
+  up to 366 calendar days, and reports when fewer completed rows are available.
+  Only the **best three per timeframe** are shown (up to 12 rows), grouped by
+  5, 15, 30 minutes and 1 hour and ranked within each group by absolute
+  weighted move (Up and Down). For a maximum N, the browser compares lookbacks
+  from ceil(N/2) through N across all timeframe/column combinations and keeps the
+  strongest score per time window within that timeframe. Equivalent clock ranges
+  can appear in different timeframe groups. Timeframe, column count and chosen
+  lookback are shown on each result. Every
+  candidate must have at least ceil(N/2) valid days, even if its chosen lookback
+  is shorter. For example, N=10 searches 5–10-day lookbacks and requires five
+  valid days. Flat and unsupported windows are omitted. Score ties prefer more
+  valid days, then longer lookbacks. The chosen lookback is shown in the table.
+  For each rolling 1- or 3-column window, it sums that day's cell moves and then
+  weights the chosen L days L, L−1, …, 1 from newest to oldest. A missing cell skips that day
+  for that window without changing any other day's weight. Zero and available
+  partial-cell moves remain valid. Weighted move divides the weighted sum by
+  the valid day weights; the sign gives Up/Down. The table shows four significant digits, valid-day
+  counts and the full window's clock range. The server aggregates the stored
+  minute prices into five-minute candles once and caches their first/last prices
+  and coverage in the browser. Larger candles use the first available open and
+  last available close across their five-minute candles; tick changes are not
+  simply summed. Browser aggregation is memoized per snapshot/timeframe and
+  shared by the heatmap and bias analysis. No per-timeframe database fetch or
+  fresh minute-data grouping is needed. Time-slider filtering reuses the loaded snapshot; changing the completed-day
+  lookback refreshes loaded history. Both views refresh on middle-click.
+  Click a bias row (or press Enter/Space while focused) to mark its time window
+  across the heatmap with gold outlines and highlighted headers. The heatmap
+  scrolls to reveal the selected columns. Selecting another row moves the marks;
+  selecting the same row again clears them. Filtering the window out clears
+  the selection, without changing data or recalculating prices.
+  Bias arithmetic lives in `intraday_dashboard_assets/time_window_bias.js` and
+  can be checked offline with `node tests/time_window_bias_check.js`.
+  **Next time window** uses the live London clock to consider the next complete
+  slot in each supported timeframe, choosing either 1 or 3 columns and a valid
+  optimized lookback. It ranks one candidate per timeframe by absolute historical
+  weighted move, with Long bias for positive scores and Short bias for negative
+  scores. It updates every 15 seconds from cached history, with no database
+  polling. It respects the time-range filter, requires at least half the maximum
+  lookback in valid days, and never starts a window in the past or wraps one
+  across midnight. No qualifying evidence displays no candidate. A new London
+  date requires a middle-click refresh; weekend rows are not analyzed. Clicking
+  a candidate highlights its clock range. These are historical time-of-day biases;
+  the feature does not check live entry prices, market status, costs or current
+  entry conditions, and does not place trades.
+  Cached resampling lives in `intraday_dashboard_assets/heatmap_frames.js` and
+  is checked with `node tests/heatmap_frames_check.js`.
+  Layout/callbacks live in `dashboard_components/intraday_heatmap.py`, native
+  table rendering in `intraday_dashboard_assets/heatmap.js`, aggregation in
+  `analysis/intraday_heatmap.py`, and sources in `market_data/intraday_heatmap.py`.
+
+Checks:
+
+```powershell
+python -B -m unittest tests.test_intraday_heatmap
+python -B tests/intraday_browser_check.py
+python -B tests/intraday_heatmap_browser_check.py
+```
+
+The browser checks use synthetic fixtures; their screenshots are QA artifacts.
+Use `--port` for another local port.
+
+In both this dashboard and the main dashboard's session overlay, **Zero base**
+shows a yellow vertical reference line. Drag it horizontally, or scroll over it
+to move one minute at a time. Each session subtracts its observation nearest the
+chosen Chicago time (earlier observations win ties); the live marker uses the
+same reference. The initial reference is the 17:00 session open. Moving it reuses
+loaded minutes, preserves zoom, and keeps the reference through data refreshes
+and toggling Zero base. Selecting another contract resets it to the session open.
 
 ## Live price alerts (8061)
 
@@ -170,7 +409,7 @@ older raw expressions are described using an exact equivalent structure.
 
 Adding the same product, net contract structure and condition updates its target
 instead of adding a duplicate. The existing mute setting is preserved. At/above
-and at/below remain separate alerts. This applies to saves from both 8061 and 8057,
+and at/below remain separate alerts. This applies to saves from both 8061 and 8060,
 including equivalent structures written with different contract notation.
 
 Use **Search** to filter by product, contract code, month name or readable
@@ -199,14 +438,14 @@ for CL minus CO. Individual legs must combine into a zero-net structure: outrigh
 alerts are not supported by the shared live manager. **Edit** restores selections
 into the bar, including alerts previously created by typing a contract expression.
 
-On 8057, select a structure and click **Add alert**. A small form opens on the
+On 8060, select a structure and click **Add alert**. A small form opens on the
 same page: enter the target and condition, then click **Save alert**. The alert
 is saved directly without navigation, and an open 8061 dashboard updates
-automatically. Clicking an alert's product/contract link opens 8057 and automatically
+automatically. Clicking an alert's product/contract link opens 8060 and automatically
 plots that structure. Keep both dashboard processes running on their default
-ports (8057 and 8061). The 8061 process must be running for a direct save; its page
+ports (8060 and 8061). The 8061 process must be running for a direct save; its page
 does not need to be open. Saves and links retain the browser's hostname so existing
-local alerts remain available. A failed save shows an error on 8057.
+local alerts remain available. A failed save shows an error on 8060.
 
 The backend checks quotes every three seconds. An open dashboard refreshes its
 display every three seconds; browser throttling affects only the display.
@@ -277,16 +516,7 @@ Source: `alerts_dashboard.py`, `dashboard_components/alert_backend.py`,
 
 ## SEAC day counting
 
-On 8057, **Open in 8050** opens the currently selected product and exact structure
-in a new tab in the main dashboard's chart popup. Pending month-editor changes
-are included. Keep `main.py` running on its default port 8050. Structures absent
-from the main dashboard's table open as temporary chart selections; the table,
-saved settings and contract universe are not changed. Historical analysis uses
-the main dashboard's saved year count for that product (four years by default).
-Missing historical coverage shows a no-data message; it is not downloaded or
-filled automatically.
-
-On 8057, enabling **Zero base** shows a yellow vertical reference line, initially
+On 8060, enabling **Zero base** shows a yellow vertical reference line, initially
 at today's expiry-axis position. Drag it horizontally, or use the mouse wheel
 while pointing at the line to move one weekday per step. Each displayed year
 subtracts its nearest observed settlement within the plotted window; ties use
@@ -294,25 +524,42 @@ the earlier day. Candles, live markers, bid/ask bands and statistics use the sam
 year-specific baseline. Moving the line updates the chart without pressing Plot
 and does not apply unsaved contract edits. Turning Zero base off restores prices.
 
-The main dashboard (`main.py`, port 8050) uses `analysis/seasonality.py` to
-combine SEAC settlements for the selected legs and align each contract year to
-expiry. Its axis uses Monday-Friday counts (`numpy.busday_count`), including
-unfinished contract years.
-
-Port 8057 also uses weekdays for settlement lines, daily minute candles, live
+Port 8060 uses `analysis/seasonality.py` to combine settlements for the selected
+legs and align each contract year to expiry. It uses weekdays for settlement lines, daily minute candles, live
 markers, the today-relative window and rolling-statistics
 windows. Saturday/Sunday observations are excluded from its settlement and candle
 series. Friday to Monday advances one axis day. Weekday exchange holidays still
 count; this is not an exchange-specific trading calendar. The latest-year rolling
 statistics continue to exclude the day being evaluated.
 
-On 8057, **Today ± weekdays** sets the same number of weekdays before and after
+On 8060, **Today ± weekdays** sets the same number of weekdays before and after
 today (default 90, range 1–2000). Press **Plot** to apply it to the settlement
 lines, minute candles, live markers and chart limits. Settlement lines start
 visible. Other SD and Latest SD bands start hidden; use their controls or legend
 entries to show them. Other-years rolling mean, rolling historical P5–P95 and
 held-out historical zones start hidden; click their legend entries to show them.
-The scoring cards and score calculations have been removed from 8057.
+The scoring cards and score calculations have been removed from 8060.
+
+On 8060, **Fetch data** starts `python -B -u -m market_data.watch` in an independent
+hidden background process using the dashboard's Python environment. The dashboard
+stays responsive and shows completion or failure next to the button. Repeated
+clicks do not launch a second fetch while its current job runs. Progress is saved
+to `data/market_data_sync.log`, with console/error output in
+`data/market_data_fetch.log`. Press **Plot** after completion to refresh the chart.
+
+**Show related charts** opens a section below SEAC with strategy rollover and
+forward curve in the first row, and intraday candles and daily session overlay
+in the second row. It uses the plotted contract and follows later **Plot** changes.
+**Open playback** beside the forward-curve heading opens 8063 in a new tab with
+that chart's product, exact structure and contract count, then loads playback
+automatically. This button is available in both SEAC and the forward curve lab.
+The candlestick timeframe, overlay day count and zero-reference controls are retained.
+Charts load on demand; **Hide related charts** pauses their refreshes.
+The forward curve refreshes live prices every 10 seconds by restyling only its
+live trace; timer updates do not reload the figure or settlement histories and
+preserve zoom, pan and legend selections.
+Narrow screens stack the four panels vertically. These charts reuse the same analysis
+modules in `analysis/` and the reusable minute-chart components.
 
 ## Data flow
 
@@ -341,7 +588,7 @@ This read-time heuristic leaves database prices unchanged. The response reports
 `diagnostics.dropped_spikes` (also `normalized_spikes` for compatibility); callers can request `normalize_spikes=False` to
 inspect unmodified minute observations. It can suppress genuine short reversals
 and does not remove sustained distortions or all multi-minute anomalies.
-8057's daily candles use fetched minute prices. Existing live-recorded points
+8060's daily candles use fetched minute prices. Existing live-recorded points
 use the next fetched price for the same instrument, retaining the stored live
 value if no next fetched price exists. The standalone database cleanup script
 remains an explicit replacement tool; the extractor's drop rule never deletes
@@ -383,7 +630,7 @@ enumeration is capped at 64 combinations per route and reports
 `alternatives_truncated`. The list is not an exhaustive search of every possible mix.
 Existing single-quote fields remain for compatibility with other dashboards.
 
-On 8057, blue and yellow bands show the minimum-to-maximum available bid and ask
+On 8060, blue and yellow bands show the minimum-to-maximum available bid and ask
 separately, with price labels and construction details on hover. A band can span
 different constructions; its endpoints are not one paired quote. A single value
 collapses the band to a line. Empty/stale alternatives hide the corresponding band.
@@ -399,8 +646,6 @@ intentionally unsupported. Subscription changes reuse streamer sessions.
 
 `market_data/config.py` contains `LIVE_MANAGER_URL`, the database path and import
 product filters. Restart processes after changing configuration.
-The retired `live_subscription_config.json` is now under `archive/legacy_live/`;
-it does not control the demand-driven manager.
 
 The master remains `data/master_database.duckdb`. Shared live requests use
 `market_data/runtime/structure_requests.sqlite3`. The manager also records actual
@@ -541,5 +786,4 @@ python -B -m diagnostics.manual_check --structure "CL X27 1MS" --structure "CO X
 Open two dashboards and request the same structure: the 8071 monitor should show
 one row. Change one dashboard selection and confirm the other still updates.
 Check the main curve, SEAC live marker, minute candles and price alerts.
-Missing historical coverage remains an explicit no-data result. Archived tests
-refer to retired interfaces and are excluded from the current `tests/` folder.
+Missing historical coverage remains an explicit no-data result.

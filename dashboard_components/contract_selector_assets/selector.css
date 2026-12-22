@@ -1,0 +1,21 @@
+.contract-selector { min-width: 0; width: 100%; --Dash-Fill-Inverse-Strong: #111114; --Dash-Text-Strong: #f1f5f9; --Dash-Text-Weak: #cbd5e1; --Dash-Stroke-Strong: #45454f; }
+.contract-selector .contract-months { display: flex; overflow-x: auto; max-width: 100%; scrollbar-width: thin; }
+.contract-selector .contract-month-cell { flex: 0 0 76px; padding: 0; border: 1px solid #34343c; text-align: center; }
+.contract-selector .contract-month-cell button { display: block; width: 100%; padding: 7px 2px; border: 0; border-radius: 0; font: 11px monospace; cursor: pointer; }
+.contract-selector .contract-month-label { background: #26262c; color: #f1f5f9; }
+.contract-selector .contract-month-value { background: #111114; color: #9ca3af; min-height: 34px; }
+.contract-selector .populated .contract-month-value { color: #facc15; }
+.contract-selector .contract-month-value[draggable="true"] { cursor: grab; }
+.contract-selector .selected { outline: 1px solid #facc15; outline-offset: -1px; }
+.contract-selector .contract-drop-target { outline: 2px solid #facc15; outline-offset: -2px; }
+.contract-selector .contract-month-label:hover { color: #facc15; background: #383321; }
+.contract-selector .contract-month-editor { position: fixed; z-index: 1100; box-sizing: border-box; width: 168px; max-width: calc(100vw - 16px); left: 8px; top: 150px; flex-direction: column; gap: 7px; padding: 8px; border-radius: 3px; border: 1px solid #756021; background: #17150f; color: #f1f5f9; box-shadow: 0 8px 28px #000a; }
+.contract-selector .contract-month-editor > strong { color: #facc15; padding-right: 22px; font-size: 12px; }
+.contract-selector .contract-month-editor label { display: flex; justify-content: space-between; align-items: center; gap: 5px; font-size: 11px; }
+.contract-selector .contract-month-editor .dash-dropdown, .contract-selector .contract-month-editor .dash-input-container { width: 88px; min-width: 0; min-height: 26px; }
+.contract-selector .contract-month-editor .dash-dropdown { background: #111114 !important; color: #f1f5f9 !important; border-color: #45454f !important; }
+.contract-selector .contract-month-editor input { width: 88px; background: #111114; color: #f1f5f9; border: 1px solid #45454f; }
+.contract-selector .contract-close { position: absolute; top: 4px; right: 4px; border: 0; background: transparent; color: #f1f5f9; font-size: 18px; cursor: pointer; }
+.contract-selector .contract-help { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 7px 0; color: #8c8c98; font-size: 10px; }
+.contract-selector .contract-help button { border: 0; padding: 2px; background: transparent; color: #a9cfbf; cursor: pointer; font-size: 11px; }
+.contract-selector .contract-error { color: #fa9ca4; font-size: 12px; }

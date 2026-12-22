@@ -3,11 +3,17 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from dash import no_update
-from dashboard_components.dashboard_links import read_structure_link, structure_query
+from dashboard_components.dashboard_links import read_chart_link, read_structure_link, structure_query
 from dashboard_components.price_alerts import make_alert
 
 
 class DashboardLinkTests(unittest.TestCase):
+    def test_exact_chart_structure_round_trip_including_outright_and_cross_year(self):
+        for product, expression in [('CL-CO', 'Z27-3*F28+3*G28-H28'),
+                                    ('CL', 'F27'), ('NG', '-2*F27+2*H27')]:
+            self.assertEqual(read_chart_link(structure_query(product, expression)),
+                             dict(product=product, expression=expression))
+
     def test_direct_save_validates_alert_without_writing_server_data(self):
         import alerts_dashboard as dashboard
         client = dashboard.app.server.test_client()

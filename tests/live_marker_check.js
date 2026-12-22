@@ -25,7 +25,7 @@ const context = {
     }
 };
 context.window = context;
-vm.runInNewContext(fs.readFileSync("assets/dashboard.js", "utf8"), context);
+vm.runInNewContext(fs.readFileSync("seac_experiment_assets/minute_markers.js", "utf8"), context);
 function emit(name) {
     const event = {target: {closest: () => plot}};
     for (const fn of events[name] || []) fn(event);
@@ -63,4 +63,21 @@ context.marketCurveMinuteMarkers.update({
     selection, zero_base: true, overlay: {x: [30], y: [99]}
 }, {symbol: "CL-CO", expression: "F27-G27"}, ["yes"]);
 assert.equal(calls.length, 2, "Reject quotes for the previous cell");
+plot.layout = {meta: {zeroAt: 60}};
+context.marketCurveMinuteMarkers.update({
+    selection, zero_base: true, zero_at: 0, overlay: {x: [30], y: [99]}
+}, selection, ["yes"]);
+assert.equal(calls.length, 2, "Reject quotes calculated from the old zero reference");
+context.marketCurveMinuteMarkers.update({
+    selection, zero_base: true, zero_at: 60, overlay: {x: [30], y: [5]}
+}, selection, ["yes"]);
+assert.equal(calls.length, 3, "Accept quotes using the current reference");
+emit("pointerdown");
+context.marketCurveMinuteMarkers.update({
+    selection, zero_base: true, zero_at: 60, overlay: {x: [30], y: [6]}
+}, selection, ["yes"]);
+plot.layout.meta.zeroAt = 61;
+emit("pointerup");
+advance(800);
+assert.equal(calls.length, 3, "Discard queued quotes when a drag changes the reference");
 console.log("Live marker interaction checks passed.");

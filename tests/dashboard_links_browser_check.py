@@ -31,7 +31,7 @@ def main():
         stack.enter_context(patch.object(alerts_dashboard, 'WorkflowLiveClient', FixtureClient))
         monitor = stack.enter_context(isolated_backend(alerts_dashboard, FixtureClient))
         servers = {port: make_server('127.0.0.1', 0, app.server, threaded=True)
-                   for port, app in [(8057, chart_app), (8061, alerts_dashboard.app)]}
+                   for port, app in [(8060, chart_app), (8061, alerts_dashboard.app)]}
         threads = [threading.Thread(target=server.serve_forever, daemon=True) for server in servers.values()]
         for thread in threads:
             thread.start()
@@ -54,10 +54,10 @@ def main():
                 route.fulfill(response=route.fetch(url=destination))
 
             # Reserve neither user's real dashboard port; proxy only this isolated browser.
-            context.route('http://127.0.0.1:8057/**', route_dashboard)
+            context.route('http://127.0.0.1:8060/**', route_dashboard)
             context.route('http://127.0.0.1:8061/**', route_dashboard)
             chart = context.new_page()
-            chart.goto('http://127.0.0.1:8057/', wait_until='networkidle')
+            chart.goto('http://127.0.0.1:8060/', wait_until='networkidle')
             chart.locator('.seac-month-value').first.click()
             chart.locator('#seac-structure').click()
             chart.get_by_role('option', name='Fly', exact=True).click()
@@ -75,7 +75,7 @@ def main():
             chart.locator('#seac-alert-save').click()
             chart.wait_for_function("document.querySelector('#seac-alert-result').textContent === 'Alert added.'")
             assert len(context.pages) == 1  # Saving must never redirect or open an alert tab.
-            assert chart.url == 'http://127.0.0.1:8057/'
+            assert chart.url == 'http://127.0.0.1:8060/'
             alerts = context.new_page()
             alerts.goto('http://127.0.0.1:8061/', wait_until='networkidle')
             alerts.locator('.alert-card').wait_for()
@@ -128,7 +128,7 @@ def main():
             alerts.reload(wait_until='networkidle')
             alerts.get_by_role('button', name=re.compile(r'^Mute CL')).wait_for()
             alerts.wait_for_function("document.querySelector('.signal-box')?.dataset.alertMuted === 'false'")
-            # Another save on 8057 updates an existing alert page without reloading it.
+            # Another save on 8060 updates an existing alert page without reloading it.
             chart.bring_to_front()
             chart.locator('#seac-add-alert').click()
             chart.locator('#seac-alert-form').wait_for(state='visible')
@@ -146,7 +146,7 @@ def main():
             chart.wait_for_function("document.querySelector('#seac-alert-result').textContent === 'Alert added.'")
             alerts.wait_for_function("document.querySelectorAll('.alert-card').length === 2")
             assert not errors, errors
-            print('PASS: direct 8057 saves without navigation, live alert list sync, chart links, mute/unmute and persistence.')
+            print('PASS: direct 8060 saves without navigation, live alert list sync, chart links, mute/unmute and persistence.')
         except Exception:
             for page in context.pages:
                 print('Page:', page.url)

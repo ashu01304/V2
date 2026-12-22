@@ -62,7 +62,7 @@ class MinuteSpikeTests(unittest.TestCase):
         finally:
             database.close()
 
-    def test_8057_daily_candles_filter_minutes_and_preserve_source_options(self):
+    def test_8060_daily_candles_filter_minutes_and_preserve_source_options(self):
         from dashboard_components.seac_experiment import daily_minute_bars
         database = MasterDatabase(':memory:')
         try:

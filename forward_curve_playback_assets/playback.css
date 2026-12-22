@@ -1,0 +1,28 @@
+:root { color-scheme: dark; font-family: 'Segoe UI', sans-serif; background: #121212; color: #ddd; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+.movie-app { padding: 16px; min-width: 0; --Dash-Fill-Inverse-Strong: #272727; --Dash-Text-Strong: #eee; --Dash-Text-Weak: #bbb; --Dash-Stroke-Strong: #484848; }
+h3 { margin: 0 0 16px; font-size: 17px; }
+h3 + .movie-controls { margin-bottom: 10px; }
+.movie-controls,.movie-transport { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-bottom: 16px; }
+label { display: flex; flex-direction: column; gap: 5px; font-size: 11px; color: #bbb; }
+.movie-controls > label { width: 115px; min-width: 0; }
+.movie-controls > label:has(#movie-dates) { width: 260px; }
+.movie-app .dash-dropdown-focus-target { width: 1px; height: 1px; padding: 0; margin: 0; border: 0; }
+.movie-controls input[type=number] { padding: 6px; background: #272727; color: #eee; border: 1px solid #484848; border-radius: 4px; width: 100%; }
+button { height: 32px; padding: 6px 12px; background: #272727; color: #eee; border: 1px solid #484848; border-radius: 4px; cursor: pointer; }
+button:disabled { opacity: .4; cursor: default; }
+.primary { background: #85b293; color: #142019; border: 0; font-weight: 600; }
+#movie-status { flex: 1 1 230px; align-self: center; font-size: 11px; color: #a9cfbf; overflow-wrap: anywhere; }
+.movie-transport { align-items: center; margin-top: 20px; }
+.movie-transport > label { width: 90px; }
+.movie-transport #movie-loop label,.movie-transport #movie-axis label { display: inline-flex; flex-direction: row; align-items: center; gap: 5px; color: #ddd; }
+.movie-transport input[type=checkbox] { width: auto; }
+#movie-date-label { margin-left: auto; font-size: 14px; color: #b9e2cc; }
+#movie-dates .dash-datepicker-input-wrapper { grid-template-columns: minmax(0,1fr) auto minmax(0,1fr) auto; gap: 4px; padding: 0 6px; }
+#movie-dates .dash-datepicker-input { width: 100%; min-width: 0; border: 0; padding: 4px 2px; font-size: 11px; }
+#movie-frame { margin: 0 12px 18px; }
+#movie-chart { width: 100%; }
+#movie-selection { display: block; margin: 8px 0; color: #a9cfbf; font-size: 12px; }
+.movie-app .contract-help { font-size: 11px; }
+@media(max-width:600px) { .movie-app {padding:10px;} #movie-date-label {margin-left:0; flex-basis:100%;} .movie-controls > label { flex:1 1 100px;} .movie-controls > label:has(#movie-dates) {flex:1 1 260px;} }

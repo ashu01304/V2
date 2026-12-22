@@ -1,7 +1,8 @@
-"""Opt-in 8057 browser check using synthetic history, without the live manager."""
+"""Opt-in 8060 browser check using synthetic history, without the live manager."""
 from contextlib import ExitStack
 from pathlib import Path
 import sys
+import logging
 import threading
 from unittest.mock import patch
 
@@ -38,6 +39,7 @@ def fixture_history(product, expression, start, end, window, signature):
 
 
 def main():
+    logging.getLogger('werkzeug').setLevel(logging.ERROR)
     with ExitStack() as stack, sync_playwright() as playwright:
         stack.enter_context(patch.object(seac, 'history', side_effect=fixture_history))
         stack.enter_context(patch.object(seac, 'OfficialExpiryLookup', FixtureExpiry))
@@ -60,6 +62,7 @@ def main():
             page.get_by_role('option', name='Spread', exact=True).click()
             page.locator('#seac-leg-count').fill('1')
             page.locator('#seac-close-month').click()
+            page.wait_for_function("document.querySelector('#seac-expression').textContent.includes('-')", timeout=10_000)
             page.locator('#seac-window').fill('15')
             page.locator('#seac-plot').click()
             page.wait_for_function("document.querySelector('#seac-status').textContent.includes('Today −15 to +15 weekdays')")
@@ -121,9 +124,19 @@ def main():
             restored = page.evaluate("""() => document.querySelector('#seac-chart .js-plotly-plot')._fullData
                 .filter(t=>t.name.match(/^\\d{4}( SEAC)?$/)).map(t=>({name:t.name,x:Array.from(t.x),y:Array.from(t.y)}))""")
             assert restored == raw
+            page.locator('.contract-month-value').first.scroll_into_view_if_needed()
+            page.locator('.contract-month-value').first.drag_to(page.locator('.contract-month-value').nth(1))
+            page.wait_for_function("document.querySelectorAll('.contract-month-value')[0].textContent === '0' && document.querySelectorAll('.contract-month-value')[1].textContent === '1 Spread'")
+            assert page.locator('.contract-month-value').first.inner_text() == '0'
+            assert page.locator('.contract-month-value').nth(1).inner_text() == '1 Spread'
             page.screenshot(path='data/seac_dashboard_preview.png', full_page=True)
             assert not errors, errors
             print('PASS: weekday windows, zero-reference scroll/drag rebasing and raw-price restoration; no browser errors.')
+        except Exception:
+            print('Selector diagnostics:', ascii((page.locator('#seac-expression').inner_text(),
+                  page.locator('#seac-editor-error').inner_text(), page.locator('#seac-status').inner_text())))
+            page.screenshot(path='data/seac_selector_failure.png', full_page=True)
+            raise
         finally:
             browser.close()
             server.shutdown()

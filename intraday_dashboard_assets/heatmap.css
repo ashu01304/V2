@@ -1,0 +1,40 @@
+.intraday-app #intraday-charts-panel { min-width: 0; }
+.intraday-app .calendar-heatmap { padding: 8px; background: #f3f8fc; color: #244451; border-radius: 12px; min-width: 0; }
+.intraday-app .calendar-heatmap h3 { font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; margin: 0 0 4px; }
+.intraday-app .calendar-heatmap p { font-size: 10px; margin: 4px 0; }
+.intraday-app .heatmap-scroll { overflow: auto; max-height: min(400px, 45vh); width: 100%; border: 1px solid #dfe6eb; border-radius: 10px; scrollbar-width: thin; scrollbar-color: #b9cbd3 #edf3f7; }
+.intraday-app .calendar-heatmap table { border-collapse: separate; border-spacing: 3px; table-layout: fixed; width: max-content; font-size: 10px; color: #244451; }
+.intraday-app .calendar-heatmap th, .intraday-app .calendar-heatmap td { min-width: 44px; width: 44px; padding: 4px 2px; text-align: center; border: 0; border-radius: 8px; box-sizing: border-box; white-space: nowrap; }
+.intraday-app .calendar-heatmap td { height: 36px; line-height: 1.4; }
+.intraday-app .calendar-heatmap td strong { font-weight: 700; }
+.intraday-app .calendar-heatmap td:hover { filter: brightness(.97); }
+.intraday-app .calendar-heatmap thead th { position: sticky; top: 0; z-index: 2; background: #f3f8fc; height: 28px; font-size: 9px; box-shadow: 0 -3px 0 3px #f3f8fc; }
+.intraday-app .calendar-heatmap thead th span { display: block; }
+.intraday-app .calendar-heatmap tr th:first-child { position: sticky; left: 0; z-index: 1; min-width: 110px; width: 110px; background: #f3f8fc; line-height: 1.4; box-shadow: -3px 0 0 3px #f3f8fc; }
+.intraday-app .calendar-heatmap thead th:first-child { z-index: 3; }
+.intraday-app #heatmap-status { font-size: 12px; color: #bac9c0; line-height: 1.6; }
+.intraday-app .heatmap-time-control { max-width: 760px; padding: 0 10px 12px; }
+.intraday-app .heatmap-range-label { font-size: 11px; color: #b8b8b8; margin-bottom: 8px; }
+.intraday-app #heatmap-time-label { color: #e5e7eb; margin-left: 8px; font-variant-numeric: tabular-nums; }
+.intraday-app .heatmap-bias-panel { margin-top: 16px; max-width: 680px; }
+.intraday-app .heatmap-bias-panel h4 { font-size: 13px; margin: 0 0 10px; }
+.intraday-app .heatmap-bias-panel p { font-size: 11px; color: #b8b8b8; }
+.intraday-app .heatmap-bias-panel .research-controls { margin-bottom: 8px; }
+.intraday-app .bias-scroll { max-height: 330px; overflow: auto; border: 1px solid #373f3b; border-radius: 8px; }
+.intraday-app .bias-table-layout { width: 100%; border-collapse: collapse; font-size: 11px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.intraday-app .bias-table-layout th, .intraday-app .bias-table-layout td { padding: 7px 10px; text-align: right; border-bottom: 1px solid #303732; }
+.intraday-app .bias-table-layout th { position: sticky; top: 0; background: #232824; color: #becac1; font-weight: 600; }
+.intraday-app .bias-table-layout th:first-child, .intraday-app .bias-table-layout td:first-child { text-align: left; }
+.intraday-app .bias-table-layout .bias-up { color: #8ac8a3; font-weight: 600; }
+.intraday-app .bias-table-layout .bias-down { color: #e49a9a; font-weight: 600; }
+.intraday-app .bias-table-layout .bias-flat { color: #c5cad0; }
+.intraday-app .bias-table-layout tbody tr { cursor: pointer; }
+.intraday-app .bias-table-layout tr.bias-timeframe-start td { border-top: 2px solid #58675c; }
+.intraday-app .bias-table-layout tbody tr:hover { background: #252e29; }
+.intraday-app .bias-table-layout tbody tr.bias-window-selected { background: #34483b; outline: 1px solid #c7a447; outline-offset: -1px; }
+.intraday-app .bias-table-layout tbody tr:focus-visible { outline: 2px solid #d6ba69; outline-offset: -2px; }
+.intraday-app .calendar-heatmap td.heatmap-window-selected { box-shadow: inset 0 0 0 2px #b88718; }
+.intraday-app .calendar-heatmap thead th.heatmap-window-selected { background: #f3dda1; color: #473819; }
+@media(max-width: 700px) { .intraday-app .calendar-heatmap { padding: 8px; } }
+
+.intraday-app #heatmap-next-table { margin-bottom: 18px; }

@@ -36,10 +36,6 @@ body {
 .seac-controls label > span, .seac-toolbar label > span { color: #cbd5e1; font-weight: 600; }
 #seac-add-alert { color: #facc15; text-decoration: none; border: 1px solid #41414b; padding: 6px 9px; white-space: nowrap; }
 #seac-add-alert:hover { background: #272411; }
-#seac-open-main { color: #facc15; text-decoration: none; border: 1px solid #41414b;
-    padding: 6px 9px; white-space: nowrap; border-radius: 4px; }
-#seac-open-main:hover { background: #272411; }
-#seac-open-main:not([href]) { opacity: .45; pointer-events: none; }
 .seac-alert-form { gap: 12px; border: 1px solid #41414b; padding: 10px; margin: 0 4px 8px; background: #111114; }
 .seac-alert-form strong { color: #facc15; overflow-wrap: anywhere; }
 .seac-alert-form .dash-input-container:has(#seac-alert-target) {
@@ -68,6 +64,16 @@ body {
     min-width: 130px; max-height: 240px; overflow-y: auto; padding: 8px;
     border: 1px solid #41414b; background: #17171c; box-shadow: 0 8px 20px #000a; }
 .seac-exclude-options label { padding: 6px 8px; }
+.seac-settings-menu { position: relative; }
+.seac-settings-menu > summary { cursor: pointer; padding: 6px 10px; border: 1px solid #41414b;
+    border-radius: 3px; background: #08080b; }
+.seac-settings-panel { position: absolute; top: calc(100% + 5px); left: 0; z-index: 2000;
+    display: flex; flex-direction: column; gap: 12px; width: 250px; max-width: calc(100vw - 24px);
+    box-sizing: border-box; padding: 14px; border: 1px solid #41414b; border-radius: 4px;
+    background: #111114; box-shadow: 0 8px 24px #000b; }
+.seac-settings-panel > label { justify-content: space-between; }
+.seac-settings-panel #seac-stat-visible { display: flex; flex-direction: column; gap: 10px; }
+.seac-settings-panel .seac-exclude-options { position: static; margin-top: 6px; box-shadow: none; }
 .seac-builder .dash-input-container > .dash-input-element { width: 100%; min-width: 0; border: 0; background: transparent; }
 .seac-builder .dash-input-stepper { padding: 0 5px; }
 .seac-builder input, .seac-builder button { border-radius: 2px; padding: 5px 7px; background: #08080b;
@@ -85,34 +91,6 @@ body {
 #seac-weights .dash-cell.cell--selected, #seac-weights .dash-cell.focused { background: #292417 !important;
     border-color: #facc15 !important; }
 .seac-chain-note { padding: 6px 5px; color: #8c8c98; font-size: 11px; }
-.seac-months { display: flex; overflow-x: auto; max-width: 100%; }
-.seac-builder .seac-month-cell { flex: 0 0 72px; padding: 0; border: 1px solid #34343c; }
-.seac-builder .seac-month-cell button { display: block; width: 100%; padding: 0; border: 0; border-radius: 0; }
-.seac-builder .seac-month-cell .seac-month-label { padding: 7px 2px; background: #26262c; color: #f1f5f9; }
-.seac-month-cell strong { display: block; padding: 7px 2px; }
-.seac-month-cell strong { background: #111114; color: #facc15; }
-.seac-month-value[draggable="true"] { cursor: grab; }
-.seac-drop-target { outline: 2px solid #facc15; outline-offset: -2px; }
-.seac-builder .seac-month-label:hover, .seac-builder .seac-month-label:focus { color: #facc15; background: #383321; }
-.seac-month-editor { position: fixed; z-index: 1100; box-sizing: border-box;
-    left: var(--month-popup-left, 8px); top: var(--month-popup-top, 150px);
-    width: 160px; max-width: calc(100vw - 16px); flex-direction: column;
-    align-items: stretch; gap: 2px; padding: 5px; border-radius: 3px;
-    border: 1px solid #756021; background: #17150f; box-shadow: 0 8px 28px #000a; }
-.seac-month-editor > strong { color: #facc15; padding-right: 24px; }
-.seac-month-editor label { display: flex; justify-content: space-between; align-items: center; gap: 5px; font-size: 11px; }
-.seac-month-editor .dash-dropdown { width: 88px; min-width: 0; }
-#seac-structure .dash-dropdown-trigger-icon,
-#seac-structure .Select-arrow-zone { display: none; }
-.seac-month-editor .dash-input-container { width: 88px; min-height: 24px; }
-.seac-month-editor .dash-input-stepper { display: none; }
-#seac-leg-count { appearance: textfield; -moz-appearance: textfield; }
-#seac-leg-count::-webkit-inner-spin-button,
-#seac-leg-count::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-.seac-month-editor input, .seac-month-editor button { padding: 2px 5px; font-size: 11px; }
-.seac-month-editor #seac-close-month { position: absolute; top: 5px; right: 6px;
-    border: 0; background: transparent; font-size: 18px; padding: 0 5px; }
-.seac-month-editor .seac-error:empty { display: none; }
 .seac-toolbar { padding: 10px 4px; gap: 12px; border-bottom: 1px solid #24242b; }
 .seac-toolbar .seac-plot-button { border: 1px solid #facc15; color: #facc15; font-weight: 700; padding: 6px 18px; }
 .seac-toolbar .seac-plot-button:hover { background: #facc15; color: #000; }
@@ -128,14 +106,33 @@ body {
 .seac-control-bar .dash-dropdown { min-width: 95px; }
 .seac-control-bar #seac-view { min-width: 130px; }
 .seac-control-bar .seac-plot-button { padding: 5px 12px; }
-.seac-expression { text-align: center; padding: 8px 8px 0; color: #fde68a; font-family: Consolas, monospace;
-    overflow-wrap: anywhere; min-height: 16px; }
+#seac-fetch-status { color: #a9cfbf; font-size: 11px; white-space: normal; }
+#seac-fetch-status:empty { display: none; }
+.seac-builder .contract-help,
+.seac-builder #seac-chain-note,
+.seac-builder #seac-expression,
+.seac-builder .seac-notes { display: none; }
+.seac-builder #seac-chart .xtitle,
+.seac-builder #seac-chart .ytitle { display: none; }
 .seac-status { color: #9ca3af; font-size: 11px; padding: 5px; min-height: 14px; }
 .seac-status:not(:has(.seac-error)) { display: none; }
 .seac-error { color: #fda4af; }
 .seac-chart { width: 100%; min-height: 650px; }
-.seac-notes { color: #9ca3af; line-height: 1.6; padding: 10px 5px; font-size: 11px; }
-.seac-notes summary { cursor: pointer; color: #cbd5e1; }
+#seac-related-section { margin-top: 16px; border-top: 1px solid #24242b; padding-top: 12px; }
+#seac-related-title { margin: 0 4px 12px; font-size: 13px; color: #cbd5e1; }
+.seac-related-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.seac-related-grid > div { min-width: 0; border: 1px solid #24242b; background: #08080b; }
+.seac-related-grid h4 { margin: 0; padding: 10px 12px; font-size: 12px; color: #cbd5e1; }
+.seac-forward-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+#seac-forward-playback { margin-right: 10px; padding: 5px 8px; border: 1px solid #41414b;
+    border-radius: 3px; color: #eee; background: #202126; text-decoration: none; white-space: nowrap; font-size: 11px; }
+#seac-forward-playback:not([href]) { opacity: .45; pointer-events: none; }
+.seac-related-grid .popup-minute-controls { display: flex; align-items: center; justify-content: flex-end;
+    gap: 12px; min-height: 38px; padding: 6px 12px; }
+.seac-related-grid .popup-minute-controls label { display: flex; align-items: center; gap: 6px; }
+.seac-related-grid .popup-timeframe { width: 155px; }
+.seac-related-grid .popup-day-count { width: 60px; }
+@media (max-width: 800px) { .seac-related-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 700px) {
     .seac-controls, .seac-toolbar { gap: 10px; }
     .seac-header { gap: 10px; }

@@ -12,13 +12,17 @@ SESSION_TIMEZONE = "America/Chicago"
 SESSION_MINUTES = 23 * 60
 
 
-def session_window(past_days, now=None):
+def session_window(past_days, now=None, *, calendar_timezone=None):
     if past_days is None or not float(past_days).is_integer() or past_days < 1:
         raise ValueError("Past N days must be a positive whole number.")
     end = pd.Timestamp.now(tz="UTC") if now is None else pd.Timestamp(now)
     if end.tzinfo is None:
         raise ValueError("The reference time must include a timezone.")
     end = end.tz_convert("UTC")
+    if calendar_timezone:
+        local_day = end.tz_convert(calendar_timezone).date()
+        start = pd.Timestamp(local_day)-pd.Timedelta(days=int(past_days)-1)
+        return start.tz_localize(calendar_timezone).tz_convert('UTC'), end
     local = end.tz_convert(SESSION_TIMEZONE).tz_localize(None)
     opening = (local - pd.Timedelta(hours=17)).normalize() + pd.Timedelta(hours=17)
     start = opening - pd.Timedelta(days=int(past_days) - 1)
@@ -109,8 +113,8 @@ def fetch_live_quote(product,expression,scope='popup',*,include_alternatives=Fal
         return None
 
 
-def load_session_minutes(product,expression,past_days=16,now=None,database=None):
-    start,end=session_window(past_days,now)
+def load_session_minutes(product,expression,past_days=16,now=None,database=None,*,calendar_timezone=None):
+    start,end=session_window(past_days,now,calendar_timezone=calendar_timezone)
     client=DataClient(database=database)
     try:
         result=client.minute(full_structure(product,expression),start=start,end=end,interval=None)
@@ -121,11 +125,11 @@ def load_session_minutes(product,expression,past_days=16,now=None,database=None)
     return result['data'].set_index('timestamp')
 
 
-def load_candles(product,expression,timeframe=15,max_candles=1500,database=None):
+def load_candles(product,expression,timeframe=15,max_candles=1500,database=None,*,past_days=None,calendar_timezone=None):
     if not isinstance(timeframe,int) or not 1<=timeframe<=1440:
         raise ValueError('Choose a valid candle interval')
-    days=max(16,math.ceil(max_candles*timeframe/1380*1.6)+7)
-    start,end=session_window(days)
+    days=past_days if past_days is not None else max(16,math.ceil(max_candles*timeframe/1380*1.6)+7)
+    start,end=session_window(days,calendar_timezone=calendar_timezone)
     client=DataClient(database=database)
     try:
         result=client.minute(full_structure(product,expression),start=start,end=end,interval=timeframe)
@@ -133,7 +137,8 @@ def load_candles(product,expression,timeframe=15,max_candles=1500,database=None)
         client.close()
     if result['data'].empty:
         raise ValueError(result['message'])
-    return result['data'].tail(max_candles).set_index('timestamp').rename_axis('candle_time')
+    frame=result['data'] if past_days is not None else result['data'].tail(max_candles)
+    return frame.set_index('timestamp').rename_axis('candle_time')
 
 
 def load_snapshot_history(selections, start, end, database=None):

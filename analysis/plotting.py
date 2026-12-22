@@ -239,14 +239,16 @@ class SeasonalityPlotter:
         return compact_hover(fig)
 
     def build_forward_curve_figure(self, result, symbol, expression, height=400):
+        from analysis.forward_curve import FORWARD_CONTRACT_LIMIT
         fig = go.Figure()
-        points = result.get("live", [])
+        points = result.get("live", [])[:FORWARD_CONTRACT_LIMIT]
         labels = [point["label"] for point in points]
         selected = parse_expression(expression)[0][1]
         history_colors = ["rgba(148,163,184,0.70)", "rgba(203,213,225,0.35)"]
         for settlement, color in reversed(list(zip(
                 result.get("settlements", []), history_colors))):
-            history = settlement["points"]
+            history = ([point for point in settlement['points'] if point['label'] in set(labels)]
+                       if points else settlement['points'][:FORWARD_CONTRACT_LIMIT])
             fig.add_trace(go.Scatter(
                 x=[point["label"] for point in history],
                 y=[point["price"] for point in history],

@@ -1,0 +1,129 @@
+.intraday-app { padding: 12px; width: 100%; min-height: 100vh; background: #121212; color: #dddddd; }
+.intraday-app .contract-panel { padding: 12px; border: 1px solid #343434; border-radius: 6px; background: #191919; }
+.intraday-app .contract-heading { display: flex; align-items: center; gap: 16px; margin-bottom: 12px; }
+.intraday-app .contract-heading .field { flex: 0 0 140px; min-width: 0; }
+.intraday-app #intraday-days { width: 100%; padding: 8px; border: 1px solid #484848; border-radius: 4px; color: #eeeeee; background: #272727; }
+.intraday-app #intraday-minute-chart { margin-top: 12px; }
+.intraday-app .contract-heading code { flex: 1; color: #a9cfbf; font-size: 12px; overflow-wrap: anywhere; }
+.intraday-app .contract-heading button { white-space: nowrap; }
+.intraday-app .adaptive-controls { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 16px; }
+.intraday-app .adaptive-controls label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
+.intraday-app .adaptive-controls input { width: 160px; padding: 8px; color: #eee; background: #272727; border: 1px solid #484848; border-radius: 4px; }
+.intraday-app .adaptive-hover-info { white-space: pre-line; min-height: 62px; padding: 12px 16px; margin: 8px 0 20px; border: 1px solid #34535a; border-radius: 6px; background: #172326; color: #b9edf4; font-size: 13px; line-height: 1.7; }
+.intraday-app .backtest-panel { padding: 16px; border: 1px solid #343434; border-radius: 6px; background: #191919; font-size: 12px; line-height: 1.6; }
+.intraday-app .backtest-panel p { color: #b8b8b8; }
+.intraday-app .backtest-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 10px; margin: 16px 0; }
+.intraday-app .backtest-stat { display: flex; flex-direction: column; padding: 12px; background: #222; border: 1px solid #343434; border-radius: 5px; }
+.intraday-app .backtest-stat small { color: #aaa; }
+.intraday-app .backtest-stat strong { font-size: 20px; }
+.intraday-app .backtest-table-scroll { overflow: auto; max-height: 450px; margin: 12px 0; }
+.intraday-app .backtest-table-scroll table { width: 100%; border-collapse: collapse; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.intraday-app .backtest-table-scroll th, .intraday-app .backtest-table-scroll td { padding: 7px 10px; text-align: right; border-bottom: 1px solid #343434; }
+.intraday-app .backtest-table-scroll th { position: sticky; top: 0; background: #272727; color: #ddd; }
+.intraday-app #backtest-download-button { padding: 8px 14px; color: #ddd; background: #272727; border: 1px solid #484848; border-radius: 4px; cursor: pointer; }
+.intraday-app .backtest-direction { display: flex; flex-direction: column; gap: 10px; font-size: 12px; }
+.intraday-app #backtest-trade-side label { display: inline-flex; flex-direction: row; align-items: center; gap: 0; }
+.intraday-app #backtest-trade-side input { width: auto; }
+.intraday-app .candlestick-panel { margin: 16px 0; padding: 12px; background: #191919; border: 1px solid #343434; border-radius: 6px; min-width: 0; }
+.intraday-app .candlestick-controls { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 10px; }
+.intraday-app .candlestick-controls h3 { margin: 0; font-size: 15px; }
+.intraday-app .candlestick-controls label { display: flex; align-items: center; gap: 10px; font-size: 12px; }
+.intraday-app .candlestick-controls input[type=number] { width: 85px; min-width: 0; padding: 7px; border: 1px solid #484848; border-radius: 4px; color: #eee; background: #272727; }
+.intraday-app #intraday-candle-timeframe { width: 130px; }
+.intraday-app .candlestick-panel p { margin: 8px 0 0; color: #aaa; font-size: 12px; }
+.intraday-app .popup-minute-charts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 12px; }
+.intraday-app .popup-minute-panel { min-width: 0; background: #111827; --Dash-Fill-Inverse-Strong: #1f2937; --Dash-Text-Strong: #f8fafc; --Dash-Text-Weak: #cbd5e1; }
+.intraday-app .popup-minute-controls { display: flex; align-items: center; justify-content: flex-end; gap: 16px; min-height: 48px; padding: 6px 12px; color: #f8fafc; font-size: 12px; }
+.intraday-app .popup-timeframe { width: 155px; background: #1f2937; color: #f8fafc; }
+.intraday-app .popup-day-count { width: 65px; margin-left: 8px; padding: 5px; color: #f8fafc; background: #1f2937; border: 1px solid #64748b; border-radius: 3px; }
+.intraday-app #popup-overlay-zero-base label { color: #f8fafc; }
+.intraday-app .research-tabs { margin-top: 12px; }
+.intraday-app .research-tab { font-size: 13px; padding: 12px 8px !important; }
+.intraday-app .research-panel { min-width: 0; margin-top: 12px; padding: 14px; border: 0; background: #171717; border-radius: 8px; }
+.intraday-app #research-controls-panel { border: 1px solid #343434; background: #1b1b1b; }
+.intraday-app .research-controls { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
+.intraday-app .research-field { display: flex; flex-direction: column; gap: 6px; width: 155px; min-width: 0; color: #b8b8b8; font-size: 11px; }
+.intraday-app .research-field input { width: 100%; padding: 8px; border: 1px solid #484848; border-radius: 4px; color: #eeeeee; background: #272727; }
+.intraday-app .research-field .dash-dropdown { width: 100%; background: #272727 !important; color: #eeeeee !important; border-color: #484848 !important; }
+.intraday-app .research-panel { --Dash-Fill-Inverse-Strong: #272727; --Dash-Text-Strong: #eeeeee; --Dash-Text-Weak: #bbbbbb; --Dash-Stroke-Strong: #484848; }
+.intraday-app .research-run { height: 38px; padding: 8px 18px; border: 0; border-radius: 4px; background: #85b293; color: #142019; font-weight: 600; }
+.intraday-app .research-run:disabled { opacity: .5; cursor: wait; }
+.intraday-app #research-status { color: #b8b8b8; font-size: 11px; line-height: 1.6; overflow-wrap: anywhere; }
+.intraday-app .research-notes { margin-top: 10px; color: #999999; font-size: 11px; line-height: 1.6; }
+.intraday-app .research-notes summary { cursor: pointer; color: #b8c8bc; }
+.intraday-app .research-explanation { color: #aaaaaa; font-size: 12px; line-height: 1.6; }
+.intraday-app .research-chart-card { width: 100%; max-width: 960px; margin: 14px auto 0; padding: 8px; border: 1px solid #414141; border-radius: 14px; background: #222222; overflow: hidden; }
+.intraday-app .research-chart-note { max-width: 960px; margin: 12px auto; }
+.intraday-app .research-details { margin: 16px 0 0; color: #aaaaaa; font-size: 12px; }
+.intraday-app .research-details summary { cursor: pointer; padding: 8px 0; color: #c6c6c6; }
+.intraday-app .research-pattern-status { margin: 10px 0 0; font-size: 11px; color: #aaaaaa; }
+.intraday-app .research-supported { color: #85b293; }
+.intraday-app .research-exploratory { color: #b9ada1; }
+.intraday-app .research-stat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+.intraday-app .research-stat { display: flex; flex-direction: column; gap: 8px; padding: 12px; background: #222222; border: 1px solid #363636; border-radius: 4px; }
+.intraday-app .research-stat small { color: #999999; font-size: 11px; }
+.intraday-app .research-stat strong { font-size: 14px; color: #e5e7eb; overflow-wrap: anywhere; }
+.intraday-app #research-filter-flags { font-size: 12px; line-height: 1.8; color: #bbbbbb; }
+.intraday-app #research-inspector h4 { font-size: 14px; font-weight: 500; }
+@media (max-width: 800px) {
+    .intraday-app .contract-heading { flex-wrap: wrap; }
+    .intraday-app .research-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .intraday-app .research-field { flex: 1 1 130px; }
+    .intraday-app .research-panel { padding: 10px; }
+}
+
+/* Scheduled-entry research */
+.intraday-app .bt-month-picker { width: fit-content; max-width: 100%; margin: 8px 0; padding: 8px 10px; border: 1px solid #383838; border-radius: 6px; }
+.intraday-app .bt-picker-toolbar { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 10px; margin-bottom: 8px; font-size: 11px; }
+.intraday-app .bt-picker-toolbar > label { display: flex; flex-direction: column; gap: 4px; color: #bbb; }
+.intraday-app .bt-picker-toolbar label label { margin-right: 8px; color: #eee; }
+.intraday-app #bt-picker-year { width: 85px; }
+.intraday-app .bt-picker-toolbar > button, .intraday-app .bt-picked-contracts button { padding: 5px 7px; color: #ddd; background: #272727; border: 1px solid #484848; border-radius: 4px; }
+.intraday-app #bt-contract-grid { max-width: 100%; overflow-x: auto; }
+.intraday-app .bt-picker-rows { width: max-content; }
+.intraday-app .bt-picker-row { display: grid; grid-template-columns: 82px repeat(12, 42px); gap: 4px; align-items: center; margin-bottom: 4px; }
+.intraday-app .bt-picker-row strong { font-size: 11px; font-weight: 500; color: #ccc; }
+.intraday-app .bt-contract-tile { height: 26px; padding: 3px 2px; font-size: 11px; border: 1px solid #434343; border-radius: 4px; background: #252525; color: #ddd; }
+.intraday-app .bt-contract-tile:hover:not(:disabled) { border-color: #a9cfbf; }
+.intraday-app .bt-contract-tile.selected { border-color: #85b293; background: #2f493a; color: #d6f5df; }
+.intraday-app .bt-contract-tile:disabled { opacity: .25; cursor: default; }
+.intraday-app #bt-contract-summary summary { cursor: pointer; color: #a9cfbf; margin-top: 8px; }
+.intraday-app .bt-picked-contracts { display: flex; flex-wrap: wrap; gap: 6px; max-height: 140px; overflow: auto; margin-top: 10px; }
+.intraday-app #scheduled-backtest { margin-top: 18px; }
+.intraday-app #scheduled-backtest .research-field { flex: 0 0 105px; width: 105px; gap: 4px; font-size: 10px; }
+.intraday-app #scheduled-backtest .research-field:has(#bt-dates) { flex-basis: 210px; width: 210px; }
+.intraday-app #scheduled-backtest .research-field:has(#bt-scope) { flex-basis: 140px; width: 140px; }
+.intraday-app #scheduled-backtest .research-field:has(#bt-holds) { flex-basis: 120px; width: 120px; }
+.intraday-app #scheduled-backtest .research-field:has(#bt-tp), .intraday-app #scheduled-backtest .research-field:has(#bt-sl), .intraday-app #scheduled-backtest .research-field:has(#bt-scan-step) { flex-basis: 80px; width: 80px; }
+.intraday-app #scheduled-backtest .research-field:has(#bt-result-view) { flex-basis: 210px; width: 210px; }
+.intraday-app #scheduled-backtest .research-field input { height: 28px; padding: 4px 5px; font-size: 11px; }
+.intraday-app #scheduled-backtest .research-field .dash-input-container { min-width: 0; width: 100%; height: 28px; }
+.intraday-app #scheduled-backtest .dash-dropdown { height: 28px; min-height: 28px; font-size: 11px; }
+.intraday-app #scheduled-backtest .research-run { height: 28px; padding: 4px 12px; font-size: 11px; white-space: nowrap; }
+.intraday-app .bt-inline-status { flex: 1 1 170px; align-self: flex-end; padding-bottom: 4px; font-size: 11px; }
+.intraday-app #bt-dates .dash-datepicker-input-wrapper { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; gap: 5px; padding: 0 6px; }
+.intraday-app #bt-dates .dash-datepicker-input { min-width: 0; width: 100%; padding: 6px 2px; border: 0; font-size: 12px; }
+.intraday-app #scheduled-backtest .dash-dropdown-wrapper { min-width: 0; max-width: 100%; }
+.intraday-app #scheduled-backtest .research-controls { gap: 8px; margin-bottom: 8px; }
+.intraday-app #bt-front-controls { margin: 12px 0; }
+.intraday-app #bt-front-controls .dash-dropdown { max-width: 100%; overflow-x: auto; }
+.intraday-app #scheduled-backtest { min-width: 0; max-width: 100%; }
+.intraday-app #bt-results, .intraday-app #bt-table { min-width: 0; max-width: 100%; overflow-x: auto; }
+.intraday-app #bt-front-controls small { display: block; margin-top: 5px; color: #aaa; }
+.intraday-app .bt-directions { display: flex; flex-wrap: wrap; gap: 20px; align-items: center; margin: 16px 0; }
+.intraday-app .bt-directions label { margin-right: 20px; }
+.intraday-app .bt-run-row { display: flex; gap: 18px; align-items: center; margin: 20px 0; }
+.intraday-app #bt-status { color: #b9d4c2; overflow-wrap: anywhere; }
+.intraday-app #scheduled-backtest input:disabled { opacity: .35; }
+.intraday-app #scheduled-backtest .DateRangePickerInput { background: #272727; border-color: #484848; }
+.intraday-app #scheduled-backtest .DateInput { background: transparent; width: 103px; }
+.intraday-app #scheduled-backtest .DateInput_input { color: #eee; background: #272727; font-size: 12px; padding: 8px 4px; }
+.intraday-app #scheduled-backtest .DateRangePickerInput_arrow { color: #aaa; }
+.intraday-app #scheduled-backtest .dash-filter input { color: #ddd !important; }
+.intraday-app #bt-results { margin-top: 20px; }
+.intraday-app #bt-results .research-controls { margin-bottom: 8px; }
+.intraday-app #bt-results .dash-spreadsheet-container { max-width: 100%; }
+@media (max-width: 600px) {
+    .intraday-app #scheduled-backtest .research-field { flex: 1 1 150px; }
+    .intraday-app .bt-run-row { align-items: flex-start; flex-direction: column; }
+}

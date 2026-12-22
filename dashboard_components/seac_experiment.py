@@ -9,11 +9,10 @@ import duckdb
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
-from dash import ALL, Input, Output, State, ctx, dcc, html, no_update, set_props
+from dash import Input, Output, State, ctx, dcc, html, no_update, set_props
 from dash.exceptions import PreventUpdate
 
-from analysis.contract_universe import load_expiries
-from analysis.expression import MONTH_NAMES, format_contract_label, parse_expression
+from analysis.expression import format_contract_label, parse_expression
 from analysis.expiry import OfficialExpiryLookup
 from analysis.plotting import SeasonalityPlotter
 from analysis.seasonality import Seasonality
@@ -24,8 +23,11 @@ from market_data.data_client import DataClient
 from market_data.config import LIVE_PRODUCTS
 from market_data.queries import database_signature
 from market_data.workflow_client import WorkflowLiveClient, full_structure
-from dashboard_components.dashboard_links import read_chart_link, read_structure_link, structure_query
-from dashboard_components.price_alerts import make_alert
+from dashboard_components.dashboard_links import read_structure_link
+from dashboard_components.price_alerts import make_alert, contract_months
+from dashboard_components.contract_selector import ContractSelector
+from dashboard_components.related_charts import related_charts_layout, register_related_charts
+from dashboard_components.data_fetch import data_fetch
 
 def fetch_live_quote(product, expression):
     client=WorkflowLiveClient('seac-experiment')
@@ -33,7 +35,7 @@ def fetch_live_quote(product, expression):
         client.replace([full_structure(product,expression)])
         return client.expression(product,expression,include_alternatives=True)
     except Exception as error:
-        logging.getLogger(__name__).exception('8057 live quote request failed')
+        logging.getLogger(__name__).exception('8060 live quote request failed')
         return dict(error=f'{type(error).__name__}: unable to read the live manager; see terminal details')
     finally:
         client.close()
@@ -41,25 +43,10 @@ def fetch_live_quote(product, expression):
 MONTHS = "FGHJKMNQUVXZ"
 PRODUCTS = (*LIVE_PRODUCTS, "CL-CO")
 PRESETS = {"spread": (1, -1), "fly": (1, -2, 1), "defly": (1, -3, 3, -1), "outright": (1,)}
-STRUCTURE_NAMES = {"outright": "Outright", "spread": "Spread", "fly": "Fly", "defly": "Defly"}
 
 
 def selection(value):
     return value if isinstance(value, dict) else {"count": value, "structure": "outright"}
-
-
-def month_cells(row):
-    return [html.Div([
-                        html.Button(f"{code} ({MONTH_NAMES[code[0]]})", id={"type": "seac-month-clear", "code": code}, n_clicks=0,
-                                    className="seac-month-label", title=f"Clear {code}"),
-                        html.Button(html.Strong(
-                        f"{selection(value)['count']:g} {STRUCTURE_NAMES[selection(value)['structure']]}"
-                        if selection(value)["count"] else "0"),
-                        id={"type": "seac-month", "code": code}, n_clicks=0,
-                        draggable="true" if selection(value)["count"] else "false",
-                        className="seac-month-value", title=f"Edit {code}: count and structure")],
-                        className="seac-month-cell")
-            for code, value in row.items()]
 
 
 def apply_structure(row, code, count, structure):
@@ -84,14 +71,12 @@ def weekday_offset(day, expiry):
 
 
 def contract_chain(product, count=48, skip=0):
-    calendars = [dict(load_expiries(symbol)) for symbol in (("CL", "CO") if product == "CL-CO" else (product,))]
-    active = [code for code in set.intersection(*(set(items) for items in calendars))
-              if min(items[code] for items in calendars) >= today().date()]
-    if not active:
-        raise ValueError("No unexpired contracts found in the expiry calendar")
-    first = min(active, key=lambda code: (int(code[1:]), MONTHS.index(code[0])))
-    start = pd.Timestamp(2000 + int(first[1:]), MONTHS.index(first[0]) + 1, 1) + pd.DateOffset(months=skip)
-    return [f"{MONTHS[stamp.month-1]}{stamp.year % 100:02d}" for stamp in pd.date_range(start, periods=count, freq="MS")]
+    return contract_months(product, today=today().date())[skip:skip + count]
+
+
+selector = ContractSelector('seac', default_kind='outright', commit_on_close=True, whole_counts=True,
+    ids={'state': 'seac-builder', 'kind': 'seac-structure', 'count': 'seac-leg-count',
+         'title': 'seac-editor-title', 'error': 'seac-editor-error', 'load': 'seac-link-load'})
 
 
 def format_legs(legs):
@@ -495,7 +480,6 @@ def builder_layout():
     weights = {code: {"count": 0, "structure": "outright"} for code in codes}
     return html.Div([
         dcc.Location(id='seac-url', refresh=False),
-        dcc.Store(id='seac-link-load'),
         dcc.Store(id='seac-link-plotted'),
         dcc.Store(id='seac-zero-reference'),
         dcc.Store(id='seac-plot-settings'),
@@ -503,6 +487,7 @@ def builder_layout():
             html.Label([html.Span("Years"), dcc.Input(id="seac-years", type="number",
                 min=1, max=100, step=1, value=8, debounce=True)],
                 title="Latest N contract years, ending with the selected expression's anchor year"),
+            html.Details([html.Summary("Settings"), html.Div([
             html.Details([html.Summary("Exclude years"),
                 dcc.Checklist(options=[],
                     value=[], id="seac-exclude", className="seac-exclude-options")], className="seac-exclude-menu"),
@@ -515,17 +500,21 @@ def builder_layout():
                 value=2, debounce=True, style={"width": "50px"})]),
             html.Label([html.Span("Latest SD ×"), dcc.Input(id="seac-current-sd", type="number", min=0, step=.25,
                 value=2, debounce=True, style={"width": "50px"})]),
+            ], className="seac-settings-panel")], id="seac-settings", className="seac-settings-menu"),
             dcc.Checklist([{"label": "Zero base", "value": "zero"}], [], id="seac-flags", inline=True),
             html.Label([html.Span("Product"), dcc.Dropdown(list(PRODUCTS), "CL", id="seac-product", clearable=False)]),
             html.Label([html.Span("Today ± weekdays"), dcc.Input(id="seac-window", type="number",
                 min=1, max=2000, step=1, value=90, debounce=True, style={"width": "65px"})],
                 title="Number of weekdays before and after today; press Plot to apply"),
             html.Button("Plot", id="seac-plot", n_clicks=0, className="seac-plot-button"),
+            html.Button('Fetch data', id='seac-fetch-data', n_clicks=0,
+                        title='Run the market-data updater in the background'),
+            html.Button('Show related charts', id='seac-related-toggle', n_clicks=0),
             html.Button('Add alert', id='seac-add-alert', n_clicks=0,
                         title='Add a price alert for this structure'),
-            html.A('Open in 8050', id='seac-open-main', target='_blank', rel='noopener noreferrer',
-                   title='Select a structure to open in the main dashboard'),
+            html.Span(id='seac-fetch-status', role='status'),
         ], className="seac-toolbar seac-controls seac-control-bar"),
+        dcc.Interval(id='seac-fetch-poll', interval=2_000, disabled=True),
         dcc.Store(id='seac-alert-draft'),
         dcc.Store(id='seac-alert-request'),
         html.Div([
@@ -541,25 +530,9 @@ def builder_layout():
         ], id='seac-alert-form', className='seac-alert-form seac-controls', style={'display': 'none'}),
         html.Div(id='seac-alert-error', className='seac-error', role='alert'),
         html.Div(id='seac-alert-result', role='status'),
-        html.Div([
-            dcc.Store(id="seac-weights", data=[weights]),
-            html.Div(month_cells(weights), id="seac-months", className="seac-months"),
-            dcc.Store(id="seac-selected-month"),
-            dcc.Store(id="seac-month-move"),
-            dcc.Store(id="seac-structure-wheel"),
-            html.Div([
-                html.Strong(id="seac-editor-title"),
-                html.Label(["Count", dcc.Input(id="seac-leg-count", type="number", value=1, step=1)]),
-                html.Label(["St.", dcc.Dropdown([
-                    {"label": "Outright", "value": "outright"},
-                    {"label": "Spread", "value": "spread"},
-                    {"label": "Fly", "value": "fly"},
-                    {"label": "Defly", "value": "defly"}], "outright", id="seac-structure", clearable=False, searchable=False)]),
-                html.Button("×", id="seac-close-month", n_clicks=0, title="Close", **{"aria-label": "Close month editor"}),
-                html.Span(id="seac-editor-error", className="seac-error"),
-            ], id="seac-month-editor", className="seac-month-editor", style={"display": "none"}),
-            html.Div(id="seac-chain-note", className="seac-chain-note"),
-        ], id="seac-chain"),
+        dcc.Store(id="seac-weights", data=[weights]),
+        selector.layout(),
+        html.Div(id="seac-chain-note", className="seac-chain-note"),
         html.Div(id="seac-expression", className="seac-expression"),
         dcc.Store(id="seac-live-config"),
         dcc.Store(id="seac-statistics"),
@@ -573,6 +546,8 @@ def builder_layout():
                      dcc.Graph(id="seac-chart", figure=empty_figure(), config={"displaylogo": False, "scrollZoom": False,
                          "edits": {"shapePosition": True},
                          "responsive": True, "toImageButtonOptions": {"filename": "seac_seasonality", "scale": 2}}, className="seac-chart")]),
+        html.Div(id='seac-related-error', className='seac-error', role='alert'),
+        related_charts_layout(),
         html.Details([html.Summary("Chart notes"), html.Div(id="seac-notes", children="Edit weights, then press Plot. "
             "All years align to expiry. White marks the latest displayed year. "
             "Volume and open interest are not stored in the settlement database.")], className="seac-notes"),
@@ -580,20 +555,14 @@ def builder_layout():
 
 
 def register_seac_callbacks(app):
-    @app.callback(Output('seac-open-main', 'href'), Output('seac-open-main', 'title'),
-                  Input('seac-product', 'value'), Input('seac-weights', 'data'),
-                  Input('seac-selected-month', 'data'), Input('seac-leg-count', 'value'),
-                  Input('seac-structure', 'value'))
-    def main_dashboard_link(product, rows, selected, count, structure):
-        try:
-            if selected:
-                rows = [apply_structure((rows or [{}])[0], selected, count, structure)]
-            expression = expression_from_weights(rows)
-            query = structure_query(product, expression)
-            read_chart_link(query)
-        except (ValueError, TypeError, KeyError) as error:
-            return None, str(error)
-        return 'http://127.0.0.1:8050/' + query, f'Open {product} {expression} in the main dashboard'
+    selector.register(app)
+    register_related_charts(app, selector.ids['result'], expression_from_weights)
+    @app.callback(Output('seac-fetch-status', 'children'), Output('seac-fetch-data', 'disabled'),
+                  Output('seac-fetch-poll', 'disabled'), Input('seac-fetch-data', 'n_clicks'),
+                  Input('seac-fetch-poll', 'n_intervals'), prevent_initial_call=True)
+    def fetch_data(clicks, tick):
+        message, running = data_fetch.start() if ctx.triggered_id == 'seac-fetch-data' and clicks else data_fetch.status()
+        return message, running, not running
 
     @app.callback(Output('seac-product', 'value'), Output('seac-link-load', 'data'),
                   Input('seac-url', 'search'))
@@ -815,10 +784,6 @@ def register_seac_callbacks(app):
         Output("seac-live-rendered", "data"), Input("seac-live-point", "data"),
         State("seac-live-config", "data"))
 
-    app.clientside_callback(
-        "function(value) { window.seacMonthStructure = value; return value; }",
-        Output("seac-structure-wheel", "data"), Input("seac-structure", "value"))
-
     @app.callback(Output("seac-exclude", "options"), Output("seac-exclude", "value"),
                   Input("seac-years", "value"), Input("seac-weights", "data"), State("seac-exclude", "value"))
     def exclusion_years(count, rows, excluded):
@@ -829,61 +794,16 @@ def register_seac_callbacks(app):
         return ([{"label": str(year), "value": year} for year in sorted(years, reverse=True)],
                 [year for year in (excluded or []) if year in years])
 
-    @app.callback(Output("seac-months", "children"), Input("seac-weights", "data"))
-    def render_months(rows):
-        return month_cells((rows or [{}])[0])
-
     @app.callback(Output("seac-weights", "data"), Output("seac-chain-note", "children"),
-                  Output("seac-editor-error", "children"),
-                  Output("seac-selected-month", "data"), Output("seac-month-editor", "style"),
-                  Output("seac-editor-title", "children"), Output("seac-leg-count", "value"),
-                  Output("seac-structure", "value"),
-                  Input({"type": "seac-month", "code": ALL}, "n_clicks"),
-                  Input({"type": "seac-month-clear", "code": ALL}, "n_clicks"),
-                  Input("seac-close-month", "n_clicks"), Input("seac-product", "value"),
-                  Input("seac-month-move", "data"),
-                  Input('seac-link-load', 'data'),
-                  State("seac-weights", "data"), State("seac-selected-month", "data"),
-                  State("seac-leg-count", "value"), State("seac-structure", "value"))
-    def edit_month(clicks, clear_clicks, _, product, move, linked, rows, selected, leg_count, structure):
-        trigger = ctx.triggered_id
-        if isinstance(trigger, dict) and not ctx.triggered[0].get("value"):
-            return (no_update,) * 8
-        row = (rows or [{}])[0]
-        try:
-            if 'seac-link-load.data' in ctx.triggered_prop_ids and linked:
-                legs = parse_expression(linked['expression'])
-                codes = set(contract_chain(product)) | {code for _, code in legs}
-                row = {code: {'count': 0, 'structure': 'outright'} for code in sorted(
-                    codes, key=lambda code: (int(code[1:]), MONTHS.index(code[0])))}
-                for count, code in legs:
-                    row[code] = {'count': count, 'structure': 'outright'}
-                return [row], 'Loaded from alert', '', None, {'display': 'none'}, '', 0, 'outright'
-            clearing = isinstance(trigger, dict) and trigger["type"] == "seac-month-clear"
-            if selected and trigger != "seac-product" and not (clearing and trigger["code"] == selected):
-                row = apply_structure(row, selected, leg_count, structure)
-            if trigger == "seac-month-move":
-                source, target = move["source"], move["target"]
-                if source == target or source not in row or target not in row or not selection(row[source])["count"]:
-                    return (no_update,) * 8
-                row = {**row, target: dict(selection(row[source])), source: {"count": 0, "structure": "outright"}}
-                return [row], f"Moved {source} to {target} · press Plot to update chart", "", None, {"display": "none"}, "", 0, "outright"
-            if clearing:
-                row = apply_structure(row, trigger["code"], 0, "outright")
-                return [row], f"Cleared {trigger['code']} · press Plot to update chart", "", None, {"display": "none"}, "", 0, "outright"
-            if isinstance(trigger, dict):
-                code = trigger["code"]
-                item = selection(row[code])
-                # Do not rebuild buttons while opening: their reset click counts would close the popup.
-                data = [row] if selected and selected != code else no_update
-                return data, no_update, "", code, {"display": "flex"}, code, item["count"], item["structure"]
-            if trigger == "seac-close-month":
-                return [row], "Saved · press Plot to update chart", "", None, {"display": "none"}, "", 0, "outright"
-            codes = contract_chain(product)
-            row = {code: {"count": 0, "structure": "outright"} for code in codes}
-            return [row], "Click a month · edits save when the popup closes · press Plot to update chart", "", None, {"display": "none"}, "", 0, "outright"
-        except (ValueError, TypeError, KeyError, OSError) as error:
-            return no_update, no_update, str(error), no_update, {"display": "flex"}, no_update, no_update, no_update
+                  Input(selector.ids['result'], "data"))
+    def selected_contract(result):
+        if not result:
+            return no_update, no_update
+        cells = result['cells']
+        row = {code: {'count': cells.get(code, {}).get('count', 0),
+                      'structure': ('outright' if cells[code]['kind'] == 'leg' else cells[code]['kind'])
+                                   if code in cells else 'outright'} for code in result['months']}
+        return [row], "Edits save when the popup closes; press Plot to update chart."
 
     @app.callback(Output("seac-expression", "children"),
                   Input("seac-weights", "data"), Input("seac-product", "value"))

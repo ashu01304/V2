@@ -2,18 +2,21 @@
 
 from tests.helpers import memory_reader
 import unittest
+from unittest.mock import patch
 
 import duckdb
 import pandas as pd
 
-from market_data.workflow_client import load_candles
+from market_data.workflow_client import load_candles, session_window
 
 
 class IntradayQueryTests(unittest.TestCase):
-    def test_candles_align_legs_before_aggregation_and_limit_newest_bars(self):
+    @patch('market_data.workflow_client.session_window', return_value=(pd.Timestamp('2026-10-15T00:00Z'), pd.Timestamp('2026-10-16T00:00Z')))
+    def test_candles_align_legs_before_aggregation_and_limit_newest_bars(self, window):
         connection = duckdb.connect(":memory:")
         try:
             connection.execute("CREATE TABLE spread_prices(timestamp TIMESTAMPTZ, instrument VARCHAR, price DOUBLE)")
+            connection.execute('CREATE VIEW spread_instruments AS SELECT DISTINCT instrument FROM spread_prices')
             times = pd.to_datetime([
                 "2026-10-15T10:00Z", "2026-10-15T10:01Z",
                 "2026-10-15T10:15Z", "2026-10-15T10:16Z",
@@ -36,6 +39,21 @@ class IntradayQueryTests(unittest.TestCase):
             self.assertEqual(latest.index[0], pd.Timestamp("2026-10-15T10:15Z"))
         finally:
             connection.close()
+
+    def test_shared_calendar_days_include_today_and_london_dst(self):
+        start, end = session_window(12, pd.Timestamp('2026-11-30T14:00Z'), calendar_timezone='Europe/London')
+        self.assertEqual(start, pd.Timestamp('2026-11-19T00:00Z'))
+        self.assertEqual(end, pd.Timestamp('2026-11-30T14:00Z'))
+        start, _ = session_window(3, pd.Timestamp('2026-10-26T14:00Z'), calendar_timezone='Europe/London')
+        self.assertEqual(start, pd.Timestamp('2026-10-23T23:00Z'))
+
+    def test_explicit_days_keep_all_candles_instead_of_old_count_limit(self):
+        with patch('market_data.workflow_client.DataClient') as client:
+            client.return_value.minute.return_value = {'data': pd.DataFrame({
+                'timestamp': pd.to_datetime(['2026-11-27T07:00Z', '2026-11-27T07:15Z']),
+                'open': [1, 2], 'high': [1, 2], 'low': [1, 2], 'close': [1, 2]})}
+            candles = load_candles('CL', 'F27-G27', 15, max_candles=1, past_days=12, calendar_timezone='Europe/London')
+        self.assertEqual(len(candles), 2)
 
     def test_exact_minute_snapshots_require_all_legs_and_do_not_fill_gaps(self):
         connection = duckdb.connect(":memory:")

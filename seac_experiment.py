@@ -12,6 +12,6 @@ register_seac_callbacks(app)
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--port", type=int, default=8057)
+    parser.add_argument("--port", type=int, default=8060)
     args = parser.parse_args()
     app.run(host="127.0.0.1", port=args.port, debug=False)

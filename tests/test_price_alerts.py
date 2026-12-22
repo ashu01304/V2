@@ -171,11 +171,10 @@ class AlertMonthBuilderTests(unittest.TestCase):
         import alerts_dashboard as dashboard
         old = dict(product='CL', cells={'Z26': builder_cell(1, 'fly', 1)}, selected='Z26')
         for trigger, product in [('alerts-product', 'CO'), ('alerts-builder-clear', 'CL')]:
-            context = SimpleNamespace(triggered_id=trigger, triggered_prop_ids={trigger+'.value': trigger}, triggered=[dict(value=1)])
-            with patch.object(dashboard, 'ctx', context), patch.object(dashboard, 'contract_months', return_value=['Z26', 'F27', 'G27']):
-                result = dashboard.update_builder(product, 'fly', 1, 1, None, [], [], 0, old)
+            with patch('dashboard_components.contract_selector.contract_months', return_value=['Z26', 'F27', 'G27']):
+                result = dashboard.selector.change(product, 'fly', 1, old, trigger)
             self.assertEqual(result[0]['cells'], {})
-            self.assertEqual(result[3], '')
+            self.assertEqual(result[1]['expression'], '')
 
     def test_old_nonadjacent_selection_keeps_its_expression_without_spacing_control(self):
         alert = make_alert('CL', 'Z26 2MF', .1, 'above')
@@ -187,11 +186,10 @@ class AlertMonthBuilderTests(unittest.TestCase):
     def test_closing_popup_preserves_the_selected_expression(self):
         import alerts_dashboard as dashboard
         state = dict(product='CL', cells={'Z26': builder_cell(1, 'fly', 1)}, selected='Z26')
-        context = SimpleNamespace(triggered_id='alerts-close-month', triggered_prop_ids={}, triggered=[dict(value=1)])
-        with patch.object(dashboard, 'ctx', context), patch.object(dashboard, 'contract_months', return_value=['Z26', 'F27', 'G27']):
-            result = dashboard.update_builder('CL', 'fly', 1, 0, None, [], [], 1, state)
-        self.assertEqual(result[3], 'Z26-2*F27+G27')
-        self.assertEqual(result[7], {'display': 'none'})
+        with patch('dashboard_components.contract_selector.contract_months', return_value=['Z26', 'F27', 'G27']):
+            result = dashboard.selector.change('CL', 'fly', 1, state, 'alerts-close-month')
+        self.assertEqual(result[1]['expression'], 'Z26-2*F27+G27')
+        self.assertIsNone(result[0]['selected'])
 
 
 if __name__ == '__main__':

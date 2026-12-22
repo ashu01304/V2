@@ -3,6 +3,7 @@
 from datetime import date, datetime, timezone
 from pathlib import Path
 import sys
+import logging
 import threading
 from unittest.mock import patch
 
@@ -33,8 +34,9 @@ class FixtureClient:
 
 
 def main():
+    logging.getLogger('werkzeug').setLevel(logging.ERROR)
     with patch('alerts_dashboard.WorkflowLiveClient', FixtureClient), patch(
-            'alerts_dashboard.contract_months', side_effect=lambda product, cells=None:
+            'dashboard_components.contract_selector.contract_months', side_effect=lambda product, cells=None:
             contract_months(product, cells, today=date(2026, 11, 16))), isolated_backend(dashboard, FixtureClient) as monitor, sync_playwright() as playwright:
         browser = playwright.chromium.launch(channel='msedge', headless=True)
         server = make_server('127.0.0.1', 0, app.server, threaded=True)
@@ -261,6 +263,11 @@ def main():
             assert not errors, errors
             print('PASS: add, live colours, edit, persistence, delete, mobile layout; no browser errors.')
             print('Screenshots: data/alerts_dashboard_preview.png and data/alerts_dashboard_mobile_preview.png')
+        except Exception:
+            print('Selector diagnostics:', page.locator('#alerts-structure').input_value(),
+                  page.locator('#alerts-builder-message').inner_text(), page.locator('#alerts-builder-kind').inner_text())
+            page.screenshot(path='data/alerts_selector_failure.png', full_page=True)
+            raise
         finally:
             browser.close()
             server.shutdown()

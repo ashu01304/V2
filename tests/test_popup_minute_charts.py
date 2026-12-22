@@ -1,7 +1,5 @@
-"""Integration checks for the main popup's on-demand minute charts."""
+"""Integration checks for the reusable on-demand minute charts."""
 
-import ast
-from pathlib import Path
 import unittest
 from unittest.mock import Mock, patch
 
@@ -20,15 +18,10 @@ class PopupMinuteChartTests(unittest.TestCase):
         self.candles = pd.DataFrame({"open": [1], "high": [1.2], "low": [1], "close": [1.2]},
                                     index=self.minutes.index[:1])
         self.app = Dash(__name__)
-        source = ast.parse(Path("dashboard.py").read_text(encoding="utf-8"))
-        control = next(n for n in source.body if isinstance(n, ast.FunctionDef) and n.name == "control")
-        layout = next(n for n in source.body if isinstance(n, ast.Assign) and any(
-            isinstance(t, ast.Attribute) and isinstance(t.value, ast.Name)
-            and t.value.id == "app" and t.attr == "layout" for t in n.targets))
-        namespace = {"app": self.app, "html": html, "dcc": dcc,
-                     "products": ["CL", "CO", "CL-CO", "NG"], "columns": ["1MS", "1MF"],
-                     "minute_charts_layout": charts.minute_charts_layout}
-        exec(compile(ast.Module(body=[control, layout], type_ignores=[]), "dashboard.py", "exec"), namespace)
+        self.app.layout = html.Div([
+            dcc.Store(id='selected-cell'), dcc.Interval(id='live-chart-refresh', disabled=True),
+            charts.minute_charts_layout(),
+        ])
         charts.register_minute_chart_callbacks(self.app)
         self.app.server.config["TESTING"] = True
 
@@ -45,14 +38,9 @@ class PopupMinuteChartTests(unittest.TestCase):
                 "state": [], "changedPropIds": [changed],
             })
 
-    def test_layout_places_the_two_charts_after_existing_plots(self):
-        modal = next(child for child in self.app.layout.children
-                     if getattr(child, "id", None) == "chart-modal")
-        panel = modal.children[1]
-        self.assertEqual(panel.children[-1].id, "popup-minute-charts")
-        self.assertEqual([graph.id for graph in panel.children[-2].children],
-                         ["rollover-chart", "forward-curve-chart"])
-        row = panel.children[-1]
+    def test_layout_exposes_the_two_reusable_minute_charts(self):
+        row = self.app.layout.children[-1]
+        self.assertEqual(row.id, "popup-minute-charts")
         self.assertEqual(len(row.children), 2)
         self.assertIsInstance(row.children[0].children[1], html.Div)
         self.assertIsInstance(row.children[1].children[1], html.Div)
@@ -97,7 +85,8 @@ class PopupMinuteChartTests(unittest.TestCase):
             self.assertFalse(figure["layout"]["showlegend"])
             candles.assert_called_once_with("CL-CO", "Z26-F27", 15)
             minutes.assert_not_called()
-            client.close.assert_called_once()
+            # Live helpers retain their shared per-role client between callbacks.
+            client.close.assert_not_called()
 
     def test_overlay_day_count_loads_only_overlay_and_zero_base_reuses_minutes(self):
         with patch.object(charts, "load_session_minutes", return_value=self.minutes) as minutes, \
@@ -179,6 +168,43 @@ class PopupMinuteChartTests(unittest.TestCase):
             self.assertEqual(charts.refresh_minute_live_markers(2, None, data, [], {}, {}),
                              (None, no_update))
             live.assert_not_called()
+
+    def test_dispatch_rebases_the_shared_overlay_on_shape_drag(self):
+        data = {"selection": self.selection, "past_days": 8,
+                "timestamps": [t.isoformat() for t in self.minutes.index],
+                "prices": self.minutes.price.tolist()}
+        current = charts.update_overlay_chart(data, ["yes"]).to_plotly_json()
+        index = next(i for i, s in enumerate(current["layout"]["shapes"])
+                     if s.get("name") == "zero-reference")
+        with patch.object(charts, "load_session_minutes") as loader, self.app.server.test_client() as client:
+            response = client.post("/_dash-update-component", json={
+                "output": "popup-overlay-chart.figure",
+                "outputs": {"id": "popup-overlay-chart", "property": "figure"},
+                "inputs": [
+                    {"id": "popup-overlay-data", "property": "data", "value": data},
+                    {"id": "popup-overlay-zero-base", "property": "value", "value": ["yes"]},
+                    {"id": "popup-overlay-chart", "property": "relayoutData",
+                     "value": {f"shapes[{index}].x0": 1}},
+                ],
+                "state": [{"id": "popup-overlay-chart", "property": "figure", "value": current}],
+                "changedPropIds": ["popup-overlay-chart.relayoutData"],
+            })
+        self.assertEqual(response.status_code, 200)
+        figure = response.get_json()["response"]["popup-overlay-chart"]["figure"]
+        self.assertEqual(figure["layout"]["meta"]["zeroAt"], 1)
+        loader.assert_not_called()
+
+    def test_opening_resize_does_not_discard_new_overlay_data(self):
+        data = {'selection': self.selection, 'past_days': 8,
+                'timestamps': [t.isoformat() for t in self.minutes.index],
+                'prices': self.minutes.price.tolist()}
+        with patch.object(charts, 'ctx') as context:
+            context.triggered_id = 'popup-overlay-chart'
+            context.triggered_prop_ids = {'popup-overlay-chart.relayoutData': 'popup-overlay-chart',
+                                          'popup-overlay-data.data': 'popup-overlay-data'}
+            figure = charts.redraw_overlay_chart(data, ['yes'], {'autosize': True}, {})
+        self.assertEqual(figure.layout.meta['selection'], self.selection)
+        self.assertTrue(figure.data)
 
     def test_unavailable_quote_clears_dot_and_later_quote_restores_it(self):
         data = {"selection": self.selection, "timestamps": [t.isoformat() for t in self.minutes.index],
@@ -269,7 +295,7 @@ class PopupMinuteChartTests(unittest.TestCase):
             self.assertIsNone(response.get_json()["response"]["popup-minute-live"]["data"])
 
     def test_only_marker_callback_uses_timer_and_history_stays_on_demand(self):
-        self.assertEqual(len(self.app.callback_map), 5)
+        self.assertEqual(len(self.app.callback_map), 6)
         timers = []
         for name, callback in self.app.callback_map.items():
             if any(i["property"] == "n_intervals" for i in callback["inputs"]):

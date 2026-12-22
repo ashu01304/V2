@@ -1,4 +1,4 @@
-// A save from 8057 updates any already-open alert dashboard on this origin.
+// A save from 8060 updates any already-open alert dashboard on this origin.
 window.addEventListener('storage', function (event) {
     if (event.key !== 'alerts-saved' || !window.dash_clientside) return;
     try {

@@ -11,10 +11,9 @@ from zoneinfo import ZoneInfo
 from dash import ALL, Dash, Input, Output, Patch, State, ctx, dcc, html, no_update, set_props
 from requests import RequestException
 from flask import jsonify, request, send_file
-from analysis.expression import MONTH_NAMES
+from dashboard_components.contract_selector import ContractSelector
 
-from dashboard_components.price_alerts import (BUILDER_KINDS, PRODUCTS, builder_cell, builder_expression,
-                                              cells_from_alert, contract_months, evaluate_alert, format_price, make_alert,
+from dashboard_components.price_alerts import (PRODUCTS, evaluate_alert, format_price, make_alert,
                                               readable_structure, select_alerts, upsert_alert)
 from market_data.workflow_client import WorkflowLiveClient
 from dashboard_components.dashboard_links import read_structure_link, structure_query
@@ -23,6 +22,8 @@ from dashboard_components.alert_backend import AlertBackend
 
 
 app = Dash(__name__, assets_folder='alerts_dashboard_assets', title='Price alerts', update_title=None)
+selector = ContractSelector('alerts', ids={'month': 'alert-month', 'month_clear': 'alert-month-clear'})
+selector.register(app)
 native_alert_sound = NativeAlertSound()
 backend = AlertBackend(Path(__file__).parent / 'data' / 'price_alerts.sqlite3',
                        lambda: WorkflowLiveClient('price-alerts-backend'), native_alert_sound)
@@ -122,9 +123,6 @@ def layout():
         dcc.Store(id='alerts-saved', storage_type='local', data=[]),
         dcc.Store(id='alerts-backend-state'),
         dcc.Store(id='alerts-editing'),
-        dcc.Store(id='alerts-builder', data={'product': 'CL', 'cells': {}, 'selected': None}),
-        dcc.Store(id='alerts-builder-load'),
-        dcc.Store(id='alerts-wheel-kind'),
         dcc.Store(id='alerts-target-focus'),
         dcc.Store(id='alerts-display-order', storage_type='session', data=[]),
         dcc.Store(id='alerts-approved-target'),
@@ -142,18 +140,8 @@ def layout():
                 html.Button('+ Add alert', id='alerts-save', n_clicks=0, className='primary-button', disabled=True),
                 html.Button('Cancel edit', id='alerts-cancel', n_clicks=0, className='text-button', style={'display': 'none'}),
             ], className='alert-form compact-controls'),
-            html.Div(id='alerts-months', className='month-strip'),
-            html.Div([
-                html.Div([html.Strong(id='alerts-month-title'), html.Button('\u00d7', id='alerts-close-month',
-                         n_clicks=0, className='delete-button', **{'aria-label': 'Close month editor'})], className='month-editor-heading'),
-                field('Quantity', dcc.Input(id='alerts-builder-count', type='number', value=1, step=1, debounce=True)),
-                field('Structure', dcc.Dropdown([{'label': label, 'value': kind} for kind, (label, _) in BUILDER_KINDS.items()],
-                                              'spread', id='alerts-builder-kind', clearable=False, searchable=False)),
-            ], id='alerts-month-editor', className='month-editor', style={'display': 'none'}),
-            html.Div([html.Span('Click a month. Scroll over quantity or structure to change it.', className='selection-help'),
-                      html.Code(id='alerts-expression'),
-                      html.Button('Clear selection', id='alerts-builder-clear', n_clicks=0, className='text-button')], className='selection-preview'),
-            html.Div(id='alerts-builder-message', className='form-message', role='alert'),
+            selector.layout(),
+            html.Code(id='alerts-expression'),
             html.Div(id='alerts-form-message', role='alert', className='form-message'),
         ], className='form-panel'),
         html.Section([
@@ -278,99 +266,11 @@ def toggle_alert_mute(clicks, saved, ids=None, persist=False):
             for row in (saved or [])]
 
 
-app.clientside_callback(
-    """function(kind, builder) {
-        window.alertMonthStructure = kind;
-        if (window.positionAlertMonthEditor) requestAnimationFrame(window.positionAlertMonthEditor);
-        return kind;
-    }""",
-    Output('alerts-wheel-kind', 'data'), Input('alerts-builder-kind', 'value'), Input('alerts-builder', 'data'))
-
-
-def month_bar(months, cells, selected):
-    result = []
-    for code in months:
-        item = cells.get(code)
-        value = f"{item['count']:g} {BUILDER_KINDS[item['kind']][0]}" if item else '0'
-        result.append(html.Div([
-            html.Button(f'{code} ({MONTH_NAMES[code[0]]})', id={'type': 'alert-month-clear', 'code': code}, n_clicks=0,
-                        className='month-code', title='Clear ' + code),
-            html.Button(value, id={'type': 'alert-month', 'code': code}, n_clicks=0,
-                        className='month-value', **{'aria-label': 'Select ' + code, 'aria-pressed': code == selected}),
-        ], className='month-cell' + (' populated' if item else '') + (' selected' if code == selected else '')))
-    return result
-
-
-@app.callback(Output('alerts-builder', 'data'), Output('alerts-months', 'children'),
-              Output('alerts-expression', 'children'), Output('alerts-structure', 'value'),
-              Output('alerts-builder-kind', 'value'), Output('alerts-builder-count', 'value'),
-              Output('alerts-builder-message', 'children'), Output('alerts-month-editor', 'style'),
-              Output('alerts-month-title', 'children'),
-              Input('alerts-product', 'value'), Input('alerts-builder-kind', 'value'),
-              Input('alerts-builder-count', 'value'),
-              Input('alerts-builder-clear', 'n_clicks'), Input('alerts-builder-load', 'data'),
-              Input({'type': 'alert-month', 'code': ALL}, 'n_clicks'),
-              Input({'type': 'alert-month-clear', 'code': ALL}, 'n_clicks'),
-              Input('alerts-close-month', 'n_clicks'),
-              State('alerts-builder', 'data'))
-def update_builder(product, kind, count, clear, load, clicks, clears, close, state):
-    trigger = ctx.triggered_id
-    state = state or {}
-    cells = dict(state.get('cells') or {}) if state.get('product') == product else {}
-    selected = state.get('selected') if state.get('product') == product else None
-    message = ''
-    try:
-        if 'alerts-builder-load.data' in ctx.triggered_prop_ids:
-            cells = cells_from_alert(load['alert']) if load and load.get('alert') else {}
-            selected = next(iter(cells), None)
-            if selected:
-                item = cells[selected]
-                kind, count = item['kind'], item['count']
-            if load and load.get('open_editor') is False:
-                selected = None
-        elif trigger == 'alerts-product':
-            cells, selected = {}, None
-        elif isinstance(trigger, dict):
-            if not ctx.triggered[0].get('value'):
-                return (no_update,) * 9
-            code = trigger['code']
-            if code not in contract_months(product, cells):
-                raise ValueError('Choose a displayed contract month.')
-            if trigger['type'] == 'alert-month-clear':
-                cells.pop(code, None)
-                if selected == code:
-                    selected = None
-            else:
-                selected = code
-                if code in cells:
-                    item = cells[code]
-                    kind, count = item['kind'], item['count']
-                else:
-                    # A new month always starts with one unit; changing its kind
-                    # or quantity happens in the cell's popup.
-                    count = 1
-                    item = builder_cell(count, kind, 1)
-                    if item['count']:
-                        cells[code] = item
-        elif trigger == 'alerts-builder-clear':
-            cells, selected = {}, None
-        elif trigger == 'alerts-close-month':
-            selected = None
-        elif trigger in ('alerts-builder-kind', 'alerts-builder-count') and selected:
-            item = builder_cell(count, kind, 1)
-            if item['count']:
-                cells[selected] = item
-            else:
-                cells.pop(selected, None)
-        expression = builder_expression(cells)
-        if cells and not expression:
-            message = 'These selections cancel out. Adjust the counts.'
-        months = contract_months(product, cells)
-    except (ValueError, TypeError, KeyError, OSError) as error:
-        return (no_update, no_update, no_update, '', no_update, no_update, str(error), no_update, no_update)
-    return (dict(product=product, cells=cells, selected=selected), month_bar(months, cells, selected),
-            expression or 'No contract selected', expression, kind, count, message,
-            {'display': 'flex' if selected else 'none'}, selected or '')
+@app.callback(Output('alerts-expression', 'children'), Output('alerts-structure', 'value'),
+              Input(selector.ids['result'], 'data'))
+def selected_contract(result):
+    expression = result['expression'] if result else ''
+    return expression or 'No contract selected', expression
 
 
 @app.callback(
@@ -461,7 +361,7 @@ def alert_card(alert, result, drafts=None):
     product, key = alert['product'], alert['id']
     met = result['state'] == 'met'
     direction = '\u2265' if alert['direction'] == 'above' else '\u2264'
-    chart_url = 'http://127.0.0.1:8057/' + structure_query(product, alert['structure'])
+    chart_url = 'http://127.0.0.1:8060/' + structure_query(product, alert['structure'])
     muted = alert.get('muted', False)
     draft = (drafts or {}).get(key, format_price(alert['target'], product))
     try:
@@ -472,7 +372,7 @@ def alert_card(alert, result, drafts=None):
         html.Div([html.A([html.Span(product, className='product-tag'), html.Strong(alert['structure']),
                          html.Small(readable_structure(alert), className='structure-description')],
                          href=chart_url, target='seac-chart', className='contract-link',
-                         title='Open and plot on 8057', **{'data-dashboard-port': '8057'}),
+                         title='Open and plot on 8060', **{'data-dashboard-port': '8060'}),
                   html.Small('MIDPOINT', className='basis-tag')], className='contract-cell',
                  id={'type': 'alert-contract', 'id': key}),
         html.Div([html.Small('TARGET', title='Scroll to adjust by 0.01'),

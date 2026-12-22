@@ -31,7 +31,23 @@ def session_lines(minutes):
     return lines
 
 
-def make_session_live_trace(minutes, product, zero_base, live_quote):
+def zero_reference_minute(position=None):
+    """Clamp a reference to a whole trading-session minute after 17:00 Chicago."""
+    value = 0 if position is None else float(position)
+    if not isfinite(value):
+        raise ValueError("Zero reference must be a finite session minute.")
+    return max(0, min(SESSION_MINUTES - 1, int(round(value))))
+
+
+def session_baseline(samples, position=None):
+    """Match 8060: use the closest observation, preferring earlier on ties."""
+    observed = samples.dropna()
+    reference = zero_reference_minute(position)
+    minute = min(observed.index, key=lambda x: (abs(x - reference), x))
+    return float(observed.loc[minute]), int(minute)
+
+
+def make_session_live_trace(minutes, product, zero_base, live_quote, zero_at=None):
     """Return a visible live marker aligned to its own session's baseline."""
     decimals = price_precision(product)
     trace = go.Scatter(
@@ -51,7 +67,7 @@ def make_session_live_trace(minutes, product, zero_base, live_quote):
         local = timestamp.tz_convert(SESSION_TIMEZONE).tz_localize(None)
         day = (local - pd.Timedelta(hours=17)).normalize() + pd.Timedelta(days=1)
         minute = (local.hour * 60 + local.minute - 17 * 60) % 1440
-        baseline = next((baseline for session, _, baseline, _ in session_lines(minutes)
+        baseline = next((session_baseline(samples, zero_at)[0] for session, samples, _, _ in session_lines(minutes)
                          if session == day), None)
         if (isfinite(price) and minute < SESSION_MINUTES and day.dayofweek < 5
                 and (not zero_base or baseline is not None)):
@@ -65,16 +81,19 @@ def make_session_live_trace(minutes, product, zero_base, live_quote):
 
 
 def make_session_overlay(minutes, product, expression, zero_base=True, label=None,
-                         live_quote=None):
+                         live_quote=None, zero_at=None):
     lines = session_lines(minutes)
     if not lines:
         raise ValueError("No weekday trading-session minutes are available in this window.")
     decimals = price_precision(product)
+    reference = zero_reference_minute(zero_at)
     figure = go.Figure()
     clocks = [f"{((17 * 60 + minute) // 60) % 24:02d}:{minute % 60:02d}"
               for minute in range(SESSION_MINUTES)]
     colors = qualitative.Plotly + qualitative.Dark24
     for index, (day, samples, baseline, opening_minute) in enumerate(lines):
+        if zero_base:
+            baseline, opening_minute = session_baseline(samples, reference)
         color = "#f8fafc" if index == len(lines) - 1 else colors[index % len(colors)]
         samples = samples.round(decimals)
         baseline = round_price(baseline, product)
@@ -93,7 +112,7 @@ def make_session_overlay(minutes, product, expression, zero_base=True, label=Non
                 "<extra>%{fullData.name}</extra>"
             ),
         ))
-    live_trace = make_session_live_trace(minutes, product, zero_base, live_quote)
+    live_trace = make_session_live_trace(minutes, product, zero_base, live_quote, reference)
     if live_trace.x:
         figure.add_trace(live_trace)
     ticks = list(range(0, SESSION_MINUTES, 120)) + [SESSION_MINUTES]
@@ -103,6 +122,9 @@ def make_session_overlay(minutes, product, expression, zero_base=True, label=Non
         margin={"l": 65, "r": 15, "t": 65, "b": 60},
         font={"color": "#f8fafc"},
         uirevision=f"{product}:{expression}:{bool(zero_base)}",
+        editrevision=f"zero-reference:{reference}:{bool(zero_base)}",
+        meta={"zeroAt": reference,
+              "zeroReference": {"x": reference, "low": 0, "high": SESSION_MINUTES - 1} if zero_base else None},
         xaxis={"showticklabels": True, "automargin": True,
                "range": [0, SESSION_MINUTES],
                "tickmode": "array", "tickvals": ticks,
@@ -112,5 +134,12 @@ def make_session_overlay(minutes, product, expression, zero_base=True, label=Non
                 "xanchor": "left", "yanchor": "bottom", "font": {"size": 11}},
     )
     if zero_base:
-        figure.add_hline(y=0, line_color="#94a3b8", line_width=1)
+        figure.add_hline(y=0, line_color="#94a3b8", line_width=1, editable=False)
+        figure.add_shape(type="line", x0=reference, x1=reference, y0=0, y1=1,
+                         xref="x", yref="paper", editable=True, name="zero-reference",
+                         line={"color": "#facc15", "width": 2, "dash": "dash"})
+        figure.add_annotation(x=reference, y=1, xref="x", yref="paper",
+                              text=f"Zero reference {clocks[reference]} Chicago",
+                              showarrow=False, xanchor="left", xshift=6, yanchor="top", yshift=-6,
+                              font={"color": "#facc15", "size": 11}, bgcolor="#111827")
     return compact_hover(figure)
